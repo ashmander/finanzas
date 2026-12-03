@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import datetime
 from types import TracebackType
 from typing import Protocol, Self
 from uuid import UUID
 
+from finanzas.domain.accounts import Account, AccountStatus, LedgerTotals
 from finanzas.domain.users import Session, User
 
 
@@ -46,9 +48,38 @@ class SessionRepository(Protocol):
     def delete(self, session_id: UUID) -> None: ...
 
 
+class AccountRepository(Protocol):
+    """Every lookup is scoped by owner: another user's account is simply not found (FR-015)."""
+
+    def add(self, account: Account) -> None:
+        """Raises DuplicateAccountNameError if the DB rejects a concurrent duplicate."""
+        ...
+
+    def update(self, account: Account) -> None: ...
+
+    def get(self, user_id: UUID, account_id: UUID) -> Account | None: ...
+
+    def list_for_user(self, user_id: UUID, statuses: Collection[AccountStatus]) -> list[Account]:
+        """Accounts ordered by creation."""
+        ...
+
+    def find_active_by_name(self, user_id: UUID, name: str) -> Account | None:
+        """Active account whose name matches case-insensitively (FR-002)."""
+        ...
+
+    def has_transactions(self, account_id: UUID) -> bool: ...
+
+    def ledger_totals(self, account_ids: Collection[UUID]) -> dict[UUID, LedgerTotals]:
+        """Σ signed amounts and count of transactions per account (missing → zero)."""
+        ...
+
+
 class UnitOfWork(Protocol):
     @property
     def users(self) -> UserRepository: ...
+
+    @property
+    def accounts(self) -> AccountRepository: ...
 
     @property
     def sessions(self) -> SessionRepository: ...

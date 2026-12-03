@@ -9,6 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.routing import Match
 
 from finanzas.domain.errors import (
     AuthenticationError,
@@ -72,6 +73,26 @@ def _field_from_loc(loc: tuple[Any, ...]) -> str:
     return ".".join(parts) or "body"
 
 
+_HTTP_METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
+
+
+def _allowed_methods(request: Request) -> str:
+    """Methods any route accepts for this path (Starlette lists only the first route's).
+
+    Probes each method through the public `BaseRoute.matches`, so it also works with
+    nested routers.
+    """
+    allowed = [
+        method
+        for method in _HTTP_METHODS
+        if any(
+            route.matches({**request.scope, "method": method})[0] is Match.FULL
+            for route in request.app.router.routes
+        )
+    ]
+    return ", ".join(allowed)
+
+
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(DomainError)
     async def domain_error(request: Request, exc: DomainError) -> JSONResponse:
@@ -117,6 +138,8 @@ def install_error_handlers(app: FastAPI) -> None:
         if detail == HTTPStatus(exc.status_code).phrase:
             detail = None
         headers = dict(exc.headers) if exc.headers else None
+        if exc.status_code == 405:
+            headers = (headers or {}) | {"Allow": _allowed_methods(request)}
         return problem_response(exc.status_code, request=request, detail=detail, headers=headers)
 
     @app.exception_handler(Exception)

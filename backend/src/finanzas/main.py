@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from finanzas.api.errors import install_error_handlers
 from finanzas.api.rate_limit import LoginRateLimiter
-from finanzas.api.routes import auth, currencies, health
+from finanzas.api.routes import accounts, auth, currencies, health
 from finanzas.config import Settings
 from finanzas.domain.ports import Clock
 from finanzas.infrastructure.db import create_db_engine, create_session_factory
@@ -66,7 +66,7 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
 
     install_error_handlers(app)
 
-    for router in (health.router, auth.router, currencies.router):
+    for router in (health.router, auth.router, currencies.router, accounts.router):
         app.include_router(router, prefix=API_PREFIX)
 
     # Middleware added last runs first: CORS outermost so preflight requests short-circuit.

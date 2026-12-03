@@ -3,6 +3,7 @@ import { vi } from 'vitest'
 export interface RecordedRequest {
   method: string
   path: string
+  query: URLSearchParams
   headers: Headers
   body: unknown
 }
@@ -42,6 +43,7 @@ export function mockApi(routes: Record<string, Handler>): RecordedRequest[] {
       const req: RecordedRequest = {
         method: input.method,
         path,
+        query: url.searchParams,
         headers: input.headers,
         body: text ? (JSON.parse(text) as unknown) : undefined,
       }

@@ -56,6 +56,11 @@ class FutureDateError(BusinessRuleError):
     title = "Date cannot be in the future"
 
 
+class InvalidAccountError(BusinessRuleError):
+    code = "invalid_account"
+    title = "Invalid account data"
+
+
 class AccountArchivedError(BusinessRuleError):
     code = "account_archived"
     title = "Account is archived"

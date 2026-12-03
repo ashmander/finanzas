@@ -93,20 +93,20 @@ implementar.
 
 ### Tests for User Story 1 ⚠️
 
-- [ ] T039 [P] [US1] Tests unitarios de Account (validación de nombre, tipo, moneda, transiciones active⇄archived) en backend/tests/unit/domain/test_accounts.py
-- [ ] T040 [P] [US1] Tests unitarios de casos de uso (crear con saldo default 0, nombre duplicado case-insensitive → 409, cambio de moneda con transacciones → `CurrencyLockedError`, reactivar con nombre en conflicto → 409) en backend/tests/unit/application/test_accounts.py
-- [ ] T041 [P] [US1] Tests de integración API `/accounts` (CRUD, archive/unarchive, `status` filter, 404 para cuenta de otro usuario FR-015) en backend/tests/integration/api/test_accounts_api.py
-- [ ] T042 [P] [US1] Tests de componentes de lista y formulario de cuentas en frontend/tests/unit/accounts.test.tsx
-- [ ] T043 [P] [US1] Escribir E2E de quickstart escenarios 1 y 2 (en rojo hasta terminar la UI) en frontend/tests/e2e/accounts.spec.ts
+- [X] T039 [P] [US1] Tests unitarios de Account (validación de nombre, tipo, moneda, transiciones active⇄archived) en backend/tests/unit/domain/test_accounts.py
+- [X] T040 [P] [US1] Tests unitarios de casos de uso (crear con saldo default 0, nombre duplicado case-insensitive → 409, cambio de moneda con transacciones → `CurrencyLockedError`, reactivar con nombre en conflicto → 409) en backend/tests/unit/application/test_accounts.py
+- [X] T041 [P] [US1] Tests de integración API `/accounts` (CRUD, archive/unarchive, `status` filter, 404 para cuenta de otro usuario FR-015) en backend/tests/integration/api/test_accounts_api.py
+- [X] T042 [P] [US1] Tests de componentes de lista y formulario de cuentas en frontend/tests/unit/accounts.test.tsx
+- [X] T043 [P] [US1] Escribir E2E de quickstart escenarios 1 y 2 (en rojo hasta terminar la UI) en frontend/tests/e2e/accounts.spec.ts
 
 ### Implementation for User Story 1
 
-- [ ] T044 [P] [US1] Implementar entidad Account según data-model.md › Account.user_id, Account.name, Account.type, Account.currency, Account.initial_balance_minor, Account.status en backend/src/finanzas/domain/accounts.py
-- [ ] T045 [US1] Implementar AccountRepository (búsqueda de nombre activo case-insensitive, `has_transactions`, saldo = inicial + `SUM(signed_amount_minor)`); toda consulta filtra por el `user_id` del usuario actual (data-model.md › Account.user_id) y un recurso ajeno devuelve 404 en backend/src/finanzas/infrastructure/repositories.py
-- [ ] T046 [US1] Implementar casos de uso create/get/list/update/archive/unarchive en backend/src/finanzas/application/accounts.py
-- [ ] T047 [US1] Agregar schemas Account, AccountCreate, AccountUpdate en backend/src/finanzas/api/schemas.py
-- [ ] T048 [US1] Implementar rutas `/accounts`, `/accounts/{account_id}`, `/archive`, `/unarchive` en backend/src/finanzas/api/routes/accounts.py y registrarlas en backend/src/finanzas/main.py
-- [ ] T049 [US1] Implementar página de cuentas (lista con saldo, formulario crear/editar con select de moneda desde `/currencies`, archivar/reactivar) hasta pasar T042 y T043 en frontend/src/features/accounts/
+- [X] T044 [P] [US1] Implementar entidad Account según data-model.md › Account.user_id, Account.name, Account.type, Account.currency, Account.initial_balance_minor, Account.status en backend/src/finanzas/domain/accounts.py
+- [X] T045 [US1] Implementar AccountRepository (búsqueda de nombre activo case-insensitive, `has_transactions`, saldo = inicial + `SUM(signed_amount_minor)`); toda consulta filtra por el `user_id` del usuario actual (data-model.md › Account.user_id) y un recurso ajeno devuelve 404 en backend/src/finanzas/infrastructure/repositories.py
+- [X] T046 [US1] Implementar casos de uso create/get/list/update/archive/unarchive en backend/src/finanzas/application/accounts.py
+- [X] T047 [US1] Agregar schemas Account, AccountCreate, AccountUpdate en backend/src/finanzas/api/schemas.py
+- [X] T048 [US1] Implementar rutas `/accounts`, `/accounts/{account_id}`, `/archive`, `/unarchive` en backend/src/finanzas/api/routes/accounts.py y registrarlas en backend/src/finanzas/main.py
+- [X] T049 [US1] Implementar página de cuentas (lista con saldo, formulario crear/editar con select de moneda desde `/currencies`, archivar/reactivar) hasta pasar T042 y T043 en frontend/src/features/accounts/
 
 **Checkpoint**: US1 funcional e independiente; T041–T043 en verde
 

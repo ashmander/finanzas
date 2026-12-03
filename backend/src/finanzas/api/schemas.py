@@ -5,11 +5,13 @@ Amounts travel as decimal strings, never JSON numbers (research.md R1).
 
 from __future__ import annotations
 
-from typing import Annotated
+from datetime import datetime
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
+from finanzas.domain.accounts import AccountType, AccountView
 from finanzas.domain.money import Currency, Money
 from finanzas.domain.users import User
 
@@ -88,3 +90,62 @@ class CurrencyOut(ApiModel):
 
 class HealthOut(ApiModel):
     status: str = "ok"
+
+
+# --- Accounts (US1) ------------------------------------------------------------------------
+
+AccountName = Annotated[str, Field(min_length=1, max_length=60)]
+
+
+class AccountOut(ApiModel):
+    id: UUID
+    name: str
+    type: AccountType
+    currency: CurrencyCode
+    initial_balance: DecimalString
+    balance: DecimalString
+    status: Literal["active", "archived"]
+    has_transactions: bool
+    created_at: datetime
+
+    @classmethod
+    def from_view(cls, view: AccountView) -> AccountOut:
+        account = view.account
+        return cls(
+            id=account.id,
+            name=account.name,
+            type=account.type,
+            currency=account.currency.code,
+            initial_balance=str(account.initial_balance),
+            balance=str(view.balance),
+            status=account.status.value,
+            has_transactions=view.has_transactions,
+            created_at=account.created_at,
+        )
+
+
+class AccountCreate(ApiModel):
+    name: AccountName
+    type: AccountType
+    currency: CurrencyCode
+    initial_balance: DecimalString = "0"
+
+
+class AccountUpdate(ApiModel):
+    """Partial update: at least one field; explicit nulls are not allowed."""
+
+    name: AccountName | None = None
+    type: AccountType | None = None
+    currency: CurrencyCode | None = None
+
+    model_config = ConfigDict(json_schema_extra={"minProperties": 1})
+
+    @model_validator(mode="before")
+    @classmethod
+    def _non_empty_without_nulls(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            if not data:
+                raise ValueError("At least one field is required")
+            if any(value is None for value in data.values()):
+                raise ValueError("Fields cannot be null")
+        return data

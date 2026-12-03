@@ -9,7 +9,11 @@ from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from finanzas.infrastructure.repositories import SqlSessionRepository, SqlUserRepository
+from finanzas.infrastructure.repositories import (
+    SqlAccountRepository,
+    SqlSessionRepository,
+    SqlUserRepository,
+)
 
 
 def create_db_engine(url: str) -> Engine:
@@ -49,6 +53,7 @@ class SqlAlchemyUnitOfWork:
         self._session = session_factory()
         self.users = SqlUserRepository(self._session)
         self.sessions = SqlSessionRepository(self._session)
+        self.accounts = SqlAccountRepository(self._session)
 
     def __enter__(self) -> Self:
         return self

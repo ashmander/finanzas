@@ -3,7 +3,10 @@ import { NavLink, Outlet, useNavigate } from 'react-router'
 import { Button } from '../../components/Button'
 import { useLogout, useSession } from './hooks'
 
-const NAV_ITEMS = [{ to: '/', label: 'Resumen', end: true }]
+const NAV_ITEMS = [
+  { to: '/', label: 'Resumen', end: true },
+  { to: '/accounts', label: 'Cuentas', end: false },
+]
 
 export function AppLayout() {
   const { data: session } = useSession()

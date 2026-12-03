@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from types import TracebackType
 from uuid import UUID
 
+from finanzas.domain.accounts import Account, AccountStatus, LedgerTotals
 from finanzas.domain.users import Session, User
 
 
@@ -75,10 +77,56 @@ class InMemorySessions:
         self.items.pop(session_id, None)
 
 
+@dataclass
+class InMemoryAccounts:
+    items: dict[UUID, Account] = field(default_factory=dict)
+    # Signed transaction amounts (minor units) per account, set by tests.
+    ledger: dict[UUID, list[int]] = field(default_factory=dict)
+
+    def add(self, account: Account) -> None:
+        self.items[account.id] = account
+
+    def update(self, account: Account) -> None:
+        self.items[account.id] = account
+
+    def get(self, user_id: UUID, account_id: UUID) -> Account | None:
+        account = self.items.get(account_id)
+        return account if account and account.user_id == user_id else None
+
+    def list_for_user(self, user_id: UUID, statuses: Collection[AccountStatus]) -> list[Account]:
+        return sorted(
+            (a for a in self.items.values() if a.user_id == user_id and a.status in statuses),
+            key=lambda a: (a.created_at, a.id),
+        )
+
+    def find_active_by_name(self, user_id: UUID, name: str) -> Account | None:
+        return next(
+            (
+                a
+                for a in self.items.values()
+                if a.user_id == user_id and a.is_active and a.has_name(name)
+            ),
+            None,
+        )
+
+    def has_transactions(self, account_id: UUID) -> bool:
+        return bool(self.ledger.get(account_id))
+
+    def ledger_totals(self, account_ids: Collection[UUID]) -> dict[UUID, LedgerTotals]:
+        return {
+            account_id: LedgerTotals(
+                signed_sum_minor=sum(self.ledger.get(account_id, [])),
+                count=len(self.ledger.get(account_id, [])),
+            )
+            for account_id in account_ids
+        }
+
+
 class FakeUnitOfWork:
     def __init__(self) -> None:
         self.users = InMemoryUsers()
         self.sessions = InMemorySessions()
+        self.accounts = InMemoryAccounts()
         self.commits = 0
 
     def __enter__(self) -> FakeUnitOfWork:

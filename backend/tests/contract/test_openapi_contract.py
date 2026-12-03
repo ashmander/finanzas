@@ -22,7 +22,10 @@ from tests.helpers import API, login, register
 CONTRACT = Path(__file__).resolve().parents[3] / (
     "specs/001-account-transactions/contracts/openapi.yaml"
 )
-IMPLEMENTED_PATHS = r"^/(health|auth/(register|login|logout)|me|currencies)$"
+IMPLEMENTED_PATHS = (
+    r"^/(health|auth/(register|login|logout)|me|currencies"
+    r"|accounts(/\{account_id\}(/(archive|unarchive))?)?)$"
+)
 
 
 @pytest.fixture
