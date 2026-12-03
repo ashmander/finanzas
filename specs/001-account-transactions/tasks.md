@@ -28,16 +28,16 @@ implementar.
 
 **Purpose**: Inicializar backend y frontend según plan.md › Project Structure
 
-- [ ] T001 Mover `pyproject.toml` y `src/finanzas/` de la raíz a `backend/` con `git mv`; ajustar `[project.scripts]` y `readme` en backend/pyproject.toml
-- [ ] T002 Agregar dependencias en backend/pyproject.toml vía `uv add`: fastapi[standard], pydantic-settings, sqlalchemy>=2, alembic, argon2-cffi, structlog, slowapi, psycopg[binary], uuid-utils (UUID v7); dev: pytest, pytest-cov, hypothesis, schemathesis, testcontainers[postgres], httpx, mypy, ruff, pip-audit
-- [ ] T003 [P] Configurar ruff (lint+format), `mypy --strict`, pytest (markers `property`, `perf`, `postgres`) y coverage en backend/pyproject.toml
-- [ ] T004 [P] Crear frontend con Vite React-TS en frontend/ (pnpm) e instalar react-router, @tanstack/react-query, react-hook-form, zod, @hookform/resolvers, openapi-fetch, tailwindcss; dev: openapi-typescript, vitest, @testing-library/react, @playwright/test
-- [ ] T005 [P] Configurar `strict: true` en frontend/tsconfig.json, ESLint + Prettier, Vitest (frontend/vite.config.ts) y Playwright (frontend/playwright.config.ts); scripts `lint`, `typecheck`, `test`, `e2e`, `gen:api` en frontend/package.json
-- [ ] T006 [P] Crear .pre-commit-config.yaml en la raíz con ruff, ruff-format, mypy, eslint, prettier
-- [ ] T007 [P] Crear .github/workflows/ci.yml: job backend (ruff, mypy, pytest con TODOS los markers incluidos `property`, `perf` y `postgres` vía Testcontainers, `--cov-fail-under=80` global y `--cov=finanzas.domain --cov-fail-under=90`, pip-audit) y job frontend (lint, typecheck, vitest coverage ≥80%, build, pnpm audit, Playwright E2E contra backend levantado)
-- [ ] T008 [P] Actualizar .gitignore (`.env`, `*.db`, `node_modules/`, `coverage/`, `playwright-report/`) y crear backend/.env.example (DATABASE_URL, SECRET settings, CORS_ORIGINS, SESSION_TTL_DAYS=14)
-- [ ] T009 [P] Escribir README.md raíz con descripción y enlace a specs/001-account-transactions/quickstart.md
-- [ ] T010 [P] Crear .github/pull_request_template.md con checklist de cumplimiento de los 8 principios de .specify/memory/constitution.md y de los quality gates
+- [X] T001 Mover `pyproject.toml` y `src/finanzas/` de la raíz a `backend/` con `git mv`; ajustar `[project.scripts]` y `readme` en backend/pyproject.toml
+- [X] T002 Agregar dependencias en backend/pyproject.toml vía `uv add`: fastapi[standard], pydantic-settings, sqlalchemy>=2, alembic, argon2-cffi, structlog, psycopg[binary], uuid-utils (UUID v7); dev: pytest, pytest-cov, hypothesis, schemathesis, testcontainers[postgres], httpx, mypy, ruff, pip-audit
+- [X] T003 [P] Configurar ruff (lint+format), `mypy --strict`, pytest (markers `property`, `perf`, `postgres`) y coverage en backend/pyproject.toml
+- [X] T004 [P] Crear frontend con Vite React-TS en frontend/ (pnpm) e instalar react-router, @tanstack/react-query, react-hook-form, zod, @hookform/resolvers, openapi-fetch, tailwindcss; dev: openapi-typescript, vitest, @testing-library/react, @playwright/test
+- [X] T005 [P] Configurar `strict: true` en frontend/tsconfig.json, ESLint + Prettier, Vitest (frontend/vite.config.ts) y Playwright (frontend/playwright.config.ts); scripts `lint`, `typecheck`, `test`, `e2e`, `gen:api` en frontend/package.json
+- [X] T006 [P] Crear .pre-commit-config.yaml en la raíz con ruff, ruff-format, mypy, eslint, prettier
+- [X] T007 [P] Crear .github/workflows/ci.yml: job backend (ruff, mypy, pytest con TODOS los markers incluidos `property`, `perf` y `postgres` vía Testcontainers, `--cov-fail-under=80` global y `--cov=finanzas.domain --cov-fail-under=90`, pip-audit) y job frontend (lint, typecheck, vitest coverage ≥80%, build, pnpm audit, Playwright E2E contra backend levantado)
+- [X] T008 [P] Actualizar .gitignore (`.env`, `*.db`, `node_modules/`, `coverage/`, `playwright-report/`) y crear backend/.env.example (DATABASE_URL, SECRET settings, CORS_ORIGINS, SESSION_TTL_DAYS=14)
+- [X] T009 [P] Escribir README.md raíz con descripción y enlace a specs/001-account-transactions/quickstart.md
+- [X] T010 [P] Crear .github/pull_request_template.md con checklist de cumplimiento de los 8 principios de .specify/memory/constitution.md y de los quality gates
 
 ---
 
@@ -49,37 +49,37 @@ implementar.
 
 ### Tests (escribir primero, deben fallar)
 
-- [ ] T011 [P] Tests unitarios de Currency y Money (suma/resta misma moneda, `CurrencyMismatchError`, `from_minor`/`to_minor`, rechazo de decimales excedentes, `AmountOutOfRangeError` sobre 999.999.999.999,99, moneda no soportada) en backend/tests/unit/domain/test_money.py
-- [ ] T012 [P] Tests de propiedades Hypothesis de Money (asociatividad, ida y vuelta minor↔Decimal exacta) en backend/tests/property/test_money_properties.py
-- [ ] T013 [P] Tests unitarios de casos de uso de auth con fakes (registro, email duplicado case-insensitive, timezone IANA inválida rechazada y default `America/Bogota`, login, credenciales inválidas, logout, expiración deslizante) en backend/tests/unit/application/test_auth.py
-- [ ] T014 [P] Tests de integración API auth (register 201/409/422 con y sin `timezone`, login 200/401/429, logout 204, `/me` 401/200, cookie HttpOnly+SameSite=Lax, 403 sin `X-CSRF-Token`) en backend/tests/integration/api/test_auth_api.py
-- [ ] T015 [P] Tests de integración de plataforma (`/health` 200, formato RFC 9457, header `X-Request-ID`, 500 genérico sin detalles, `/currencies`, headers de seguridad `X-Content-Type-Options`/`Content-Security-Policy`/`Referrer-Policy`, CORS rechaza orígenes no listados) en backend/tests/integration/api/test_platform.py
-- [ ] T016 [P] Tests de componentes de auth (login/registro con validación, redirección de rutas protegidas sin sesión, manejo de 401 global) en frontend/tests/unit/auth.test.tsx
+- [X] T011 [P] Tests unitarios de Currency y Money (suma/resta misma moneda, `CurrencyMismatchError`, `from_minor`/`to_minor`, rechazo de decimales excedentes, `AmountOutOfRangeError` sobre 999.999.999.999,99, moneda no soportada) en backend/tests/unit/domain/test_money.py
+- [X] T012 [P] Tests de propiedades Hypothesis de Money (asociatividad, ida y vuelta minor↔Decimal exacta) en backend/tests/property/test_money_properties.py
+- [X] T013 [P] Tests unitarios de casos de uso de auth con fakes (registro, email duplicado case-insensitive, timezone IANA inválida rechazada y default `America/Bogota`, login, credenciales inválidas, logout, expiración deslizante) en backend/tests/unit/application/test_auth.py
+- [X] T014 [P] Tests de integración API auth (register 201/409/422 con y sin `timezone`, login 200/401/429, logout 204, `/me` 401/200, cookie HttpOnly+SameSite=Lax, 403 sin `X-CSRF-Token`) en backend/tests/integration/api/test_auth_api.py
+- [X] T015 [P] Tests de integración de plataforma (`/health` 200, formato RFC 9457, header `X-Request-ID`, 500 genérico sin detalles, `/currencies`, headers de seguridad `X-Content-Type-Options`/`Content-Security-Policy`/`Referrer-Policy`, CORS rechaza orígenes no listados) en backend/tests/integration/api/test_platform.py
+- [X] T016 [P] Tests de componentes de auth (login/registro con validación, redirección de rutas protegidas sin sesión, manejo de 401 global) en frontend/tests/unit/auth.test.tsx
 
 ### Implementación
 
-- [ ] T017 [P] Implementar Currency (tabla ISO 4217 soportada) y Money inmutable según data-model.md › Value Objects › Currency.code, Currency.exponent, Money (incluye rango y política de redondeo) en backend/src/finanzas/domain/money.py
-- [ ] T018 [P] Definir errores de dominio tipados según data-model.md › Errores de dominio → HTTP en backend/src/finanzas/domain/errors.py
-- [ ] T019 [P] Definir puertos (Protocols de repositorios, `Clock`, `UnitOfWork`) en backend/src/finanzas/domain/ports.py
-- [ ] T020 [P] Implementar settings con pydantic-settings en backend/src/finanzas/config.py
-- [ ] T021 Implementar engine/sessionmaker síncrono, pragmas SQLite (WAL, `foreign_keys=ON`), UnitOfWork SQLAlchemy y generador UUID v7 en backend/src/finanzas/infrastructure/db.py
-- [ ] T022 Crear modelos ORM e índices de TODAS las entidades según data-model.md › User.email, User.password_hash, User.timezone, Session.user_id, Session.token_hash, Session.csrf_token, Session.expires_at, Account.user_id, Account.name, Account.type, Account.currency, Account.initial_balance_minor, Account.status, Category.user_id, Category.name, Category.kind, Transaction.user_id, Transaction.account_id, Transaction.kind, Transaction.amount_minor, Transaction.signed_amount_minor, Transaction.currency, Transaction.transaction_date, Transaction.description, Transaction.category_id, Transaction.transfer_id, Transaction.reverses_id, Transfer.user_id, Transfer.from_account_id, Transfer.to_account_id, Transfer.amount_minor, Transfer.transaction_date, Transfer.description (CHECKs para enums y montos > 0; índice único parcial de nombre activo con `sqlite_where`/`postgresql_where`) en backend/src/finanzas/infrastructure/models.py
-- [ ] T023 Inicializar Alembic (backend/alembic.ini, backend/migrations/env.py) y crear migración inicial con siembra de categorías del sistema de spec.md › FR-009 (Salario → income; Otros en ambos kinds; resto expense) en backend/migrations/versions/0001_initial.py
-- [ ] T024 Crear fixtures compartidas (SQLite en memoria, PostgreSQL con marker `postgres`, `TestClient`, fábrica de usuario autenticado con CSRF, `FakeClock`) en backend/tests/conftest.py
-- [ ] T025 [P] Implementar hash Argon2id, generación de token (256 bits) y SHA-256 en backend/src/finanzas/infrastructure/security.py
-- [ ] T026 Implementar entidades User/Session según data-model.md › User.email, User.timezone, Session.expires_at en backend/src/finanzas/domain/users.py y casos de uso register/login/logout/current_user en backend/src/finanzas/application/auth.py
-- [ ] T027 Implementar repositorios de User y Session en backend/src/finanzas/infrastructure/repositories.py
-- [ ] T028 Implementar logging structlog JSON con middleware `request_id` y redacción de campos sensibles (email, password, montos) en backend/src/finanzas/infrastructure/logging.py
-- [ ] T029 Implementar mapeo de errores de dominio y validación → `application/problem+json` en backend/src/finanzas/api/errors.py
-- [ ] T030 Implementar dependencias `get_uow`, `current_user` (401) y verificación CSRF double-submit (403) en backend/src/finanzas/api/deps.py
-- [ ] T031 Implementar schemas base (DecimalString/PositiveDecimalString, Money, Problem, Credentials, Registration, User) según contracts/openapi.yaml en backend/src/finanzas/api/schemas.py
-- [ ] T032 Implementar rutas `/auth/register`, `/auth/login` (rate limit 5/min con slowapi), `/auth/logout`, `/me` en backend/src/finanzas/api/routes/auth.py, `/currencies` en backend/src/finanzas/api/routes/currencies.py y `/health` en backend/src/finanzas/api/routes/health.py
-- [ ] T033 Implementar app factory con prefijo `/api/v1`, CORS restrictivo, headers de seguridad, middlewares y routers en backend/src/finanzas/main.py
-- [ ] T034 Crear test de contrato Schemathesis contra specs/001-account-transactions/contracts/openapi.yaml (parametrizado por endpoints implementados) en backend/tests/contract/test_openapi_contract.py
-- [ ] T035 [P] Script `gen:api` (openapi-typescript desde `/api/v1/openapi.json`) y wrapper openapi-fetch con `credentials: 'include'` + header `X-CSRF-Token` + parseo de Problem en frontend/src/api/client.ts
-- [ ] T036 [P] Tests primero y luego utilidades de formateo/parseo de montos string con `Intl.NumberFormat('es-CO')` sin usar float para cálculos en frontend/tests/unit/money.test.ts y frontend/src/lib/money.ts
-- [ ] T037 [P] Componentes UI compartidos (Button, Input, Select, FormField, MoneyText con negativo resaltado, ProblemAlert con errores por campo) en frontend/src/components/
-- [ ] T038 Feature auth (páginas login/registro con timezone detectada del navegador, contexto de sesión vía `/me`, rutas protegidas, layout con navegación) hasta pasar T016 en frontend/src/features/auth/ y frontend/src/routes.tsx
+- [X] T017 [P] Implementar Currency (tabla ISO 4217 soportada) y Money inmutable según data-model.md › Value Objects › Currency.code, Currency.exponent, Money (incluye rango y política de redondeo) en backend/src/finanzas/domain/money.py
+- [X] T018 [P] Definir errores de dominio tipados según data-model.md › Errores de dominio → HTTP en backend/src/finanzas/domain/errors.py
+- [X] T019 [P] Definir puertos (Protocols de repositorios, `Clock`, `UnitOfWork`) en backend/src/finanzas/domain/ports.py
+- [X] T020 [P] Implementar settings con pydantic-settings en backend/src/finanzas/config.py
+- [X] T021 Implementar engine/sessionmaker síncrono, pragmas SQLite (WAL, `foreign_keys=ON`), UnitOfWork SQLAlchemy y generador UUID v7 en backend/src/finanzas/infrastructure/db.py
+- [X] T022 Crear modelos ORM e índices de TODAS las entidades según data-model.md › User.email, User.password_hash, User.timezone, Session.user_id, Session.token_hash, Session.csrf_token, Session.expires_at, Account.user_id, Account.name, Account.type, Account.currency, Account.initial_balance_minor, Account.status, Category.user_id, Category.name, Category.kind, Transaction.user_id, Transaction.account_id, Transaction.kind, Transaction.amount_minor, Transaction.signed_amount_minor, Transaction.currency, Transaction.transaction_date, Transaction.description, Transaction.category_id, Transaction.transfer_id, Transaction.reverses_id, Transfer.user_id, Transfer.from_account_id, Transfer.to_account_id, Transfer.amount_minor, Transfer.transaction_date, Transfer.description (CHECKs para enums y montos > 0; índice único parcial de nombre activo con `sqlite_where`/`postgresql_where`) en backend/src/finanzas/infrastructure/models.py
+- [X] T023 Inicializar Alembic (backend/alembic.ini, backend/migrations/env.py) y crear migración inicial con siembra de categorías del sistema de spec.md › FR-009 (Salario → income; Otros en ambos kinds; resto expense) en backend/migrations/versions/0001_initial.py
+- [X] T024 Crear fixtures compartidas (SQLite en memoria, PostgreSQL con marker `postgres`, `TestClient`, fábrica de usuario autenticado con CSRF, `FakeClock`) en backend/tests/conftest.py
+- [X] T025 [P] Implementar hash Argon2id, generación de token (256 bits) y SHA-256 en backend/src/finanzas/infrastructure/security.py
+- [X] T026 Implementar entidades User/Session según data-model.md › User.email, User.timezone, Session.expires_at en backend/src/finanzas/domain/users.py y casos de uso register/login/logout/current_user en backend/src/finanzas/application/auth.py
+- [X] T027 Implementar repositorios de User y Session en backend/src/finanzas/infrastructure/repositories.py
+- [X] T028 Implementar logging structlog JSON con middleware `request_id` y redacción de campos sensibles (email, password, montos) en backend/src/finanzas/infrastructure/logging.py
+- [X] T029 Implementar mapeo de errores de dominio y validación → `application/problem+json` en backend/src/finanzas/api/errors.py
+- [X] T030 Implementar dependencias `get_uow`, `current_user` (401) y verificación CSRF double-submit (403) en backend/src/finanzas/api/deps.py
+- [X] T031 Implementar schemas base (DecimalString/PositiveDecimalString, Money, Problem, Credentials, Registration, User) según contracts/openapi.yaml en backend/src/finanzas/api/schemas.py
+- [X] T032 Implementar rutas `/auth/register`, `/auth/login` (rate limit 5/min por IP+email con limitador propio en backend/src/finanzas/api/rate_limit.py), `/auth/logout`, `/me` en backend/src/finanzas/api/routes/auth.py, `/currencies` en backend/src/finanzas/api/routes/currencies.py y `/health` en backend/src/finanzas/api/routes/health.py
+- [X] T033 Implementar app factory con prefijo `/api/v1`, CORS restrictivo, headers de seguridad, middlewares y routers en backend/src/finanzas/main.py
+- [X] T034 Crear test de contrato Schemathesis contra specs/001-account-transactions/contracts/openapi.yaml (parametrizado por endpoints implementados) en backend/tests/contract/test_openapi_contract.py
+- [X] T035 [P] Script `gen:api` (openapi-typescript desde `/api/v1/openapi.json`) y wrapper openapi-fetch con `credentials: 'include'` + header `X-CSRF-Token` + parseo de Problem en frontend/src/api/client.ts
+- [X] T036 [P] Tests primero y luego utilidades de formateo/parseo de montos string con `Intl.NumberFormat('es-CO')` sin usar float para cálculos en frontend/tests/unit/money.test.ts y frontend/src/lib/money.ts
+- [X] T037 [P] Componentes UI compartidos (Button, Input, Select, FormField, MoneyText con negativo resaltado, ProblemAlert con errores por campo) en frontend/src/components/
+- [X] T038 Feature auth (páginas login/registro con timezone detectada del navegador, contexto de sesión vía `/me`, rutas protegidas, layout con navegación) hasta pasar T016 en frontend/src/features/auth/ y frontend/src/routes.tsx
 
 **Checkpoint**: usuario puede registrarse, iniciar sesión y ver un layout vacío; CI en verde
 
