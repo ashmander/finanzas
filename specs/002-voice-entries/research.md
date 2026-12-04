@@ -85,8 +85,9 @@ Cada decisión resuelve una incógnita del Technical Context de [plan.md](./plan
   - **Por minuto**: 3 por usuario, limitador en memoria (generalizar `LoginRateLimiter` a
     `FixedWindowRateLimiter`), cuenta todos los intentos.
   - **Diario**: 20 por usuario y **día local del usuario**, persistido en tabla
-    `voice_note_usage`; se incrementa solo tras un resultado útil (borrador o aclaración), no en
-    errores del sistema/proveedor (FR-015).
+    `voice_note_usage`; se incrementa cuando la nota llegó al proveedor y se procesó (borrador, aclaración o
+    ininteligible); no en validaciones previas (413/422 de formato) ni en errores del
+    sistema/proveedor (502/503) (FR-015).
 - **Rationale**: el servidor no puede medir la duración sin decodificar el audio (ffmpeg = dep
   pesada); `duration_ms` declarado + tope de tamaño + cuota diaria acotan el costo aun si un
   cliente miente. La cuota diaria debe sobrevivir reinicios → DB.

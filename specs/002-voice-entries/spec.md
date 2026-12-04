@@ -154,7 +154,8 @@ borrador de gasto de 30.000 con la cuenta sin seleccionar y un aviso de que falt
   configuración, por separado, sin cambiar el comportamiento visible para el usuario.
 - **FR-015**: El sistema MUST limitar las notas por usuario a 3 por minuto y 20 por día (límites
   del plan gratuito, configurables) e indicar cuándo reintentar y cuántas notas quedan en el día.
-  Las notas que fallan por error del sistema o del proveedor MUST NOT descontarse del límite diario.
+  Las notas que fallan por error del sistema o del proveedor MUST NOT descontarse del límite
+  diario; las que se procesan pero no se entienden (audio ininteligible) sí se descuentan.
 - **FR-016**: Solo usuarios autenticados MUST poder enviar notas; cada usuario solo ve borradores
   generados con sus propios datos.
 - **FR-017**: Si el servicio de transcripción o interpretación falla, el sistema MUST informar el

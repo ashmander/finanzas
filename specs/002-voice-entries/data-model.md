@@ -39,7 +39,10 @@ Mapa privado `ref → UUID` para resolver la respuesta; nunca sale del backend.
 | Campo | Tipo |
 |---|---|
 | `kind` | `expense` \| `income` \| `transfer` \| `unsupported` \| `multiple` |
-| `account_ref`, `from_account_ref`, `to_account_ref`, `category_ref` | ref del contexto o `null` |
+| `account_ref` | ref `a*` del contexto o `null` |
+| `from_account_ref` | ref `a*` del contexto o `null` |
+| `to_account_ref` | ref `a*` del contexto o `null` |
+| `category_ref` | ref `c*` del contexto o `null` |
 | `amount` | string decimal o `null` |
 | `date` | `YYYY-MM-DD` o `null` |
 | `description` | string ≤ 140 o `null` |
@@ -58,6 +61,7 @@ Mapa privado `ref → UUID` para resolver la respuesta; nunca sale del backend.
 | `category_id` | UUID \| `null` | solo categorías existentes del tipo correcto |
 | `missing_fields` | lista de `account`, `from_account`, `to_account`, `amount` | no confirmable si no está vacía |
 | `notices` | lista de códigos | ver abajo |
+| `confirmable` | boolean | `true` si `kind` no es null, `missing_fields` está vacío y no hay avisos bloqueantes (`future_date`, `currency_mismatch`, `same_account`, `invalid_amount`, `unsupported_intent`, `multiple_entries`) |
 
 **Avisos (`notices`)**
 

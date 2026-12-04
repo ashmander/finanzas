@@ -19,7 +19,7 @@ paths:
       summary: Transcribir e interpretar una nota de voz y devolver un borrador (FR-001..007)
       description: |
         No registra ningún movimiento. El audio no se almacena (FR-010).
-        Cuenta para la cuota diaria solo si devuelve 200 (FR-015).
+        Cuenta para la cuota diaria si devuelve 200 o 422 audio_unintelligible (FR-015).
       requestBody:
         required: true
         content:
