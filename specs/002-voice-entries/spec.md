@@ -94,7 +94,7 @@ borrador de gasto de 30.000 con la cuenta sin seleccionar y un aviso de que falt
 
 - Audio vacío, en silencio o ininteligible: se informa que no se entendió y se invita a grabar
   de nuevo; no se genera borrador.
-- Audio mayor a 15 segundos o de más de 1 MB: la grabación se corta a los 15 s; un envío que
+- Audio mayor a 15 segundos o de más de 512 KB: la grabación se corta a los 15 s; un envío que
   supere los límites se rechaza antes de procesarlo, con mensaje claro.
 - Formato de audio no soportado por el navegador o el servidor: mensaje claro.
 - Permiso de micrófono denegado: se explica cómo habilitarlo; el registro manual sigue disponible.
@@ -121,7 +121,7 @@ borrador de gasto de 30.000 con la cuenta sin seleccionar y un aviso de que falt
 - **FR-001**: Users MUST be able to grabar una nota de voz desde la app (navegador de escritorio
   o celular) y enviarla para su interpretación.
 - **FR-002**: La grabación MUST detenerse sola a los 15 segundos, mostrando el tiempo restante;
-  el sistema MUST rechazar notas de más de 15 segundos o de más de 1 MB antes de procesarlas.
+  el sistema MUST rechazar notas de más de 15 segundos o de más de 512 KB antes de procesarlas.
 - **FR-003**: El sistema MUST transcribir la nota y mostrar la transcripción al usuario junto al
   borrador.
 - **FR-004**: El sistema MUST interpretar la nota como exactamente una de: gasto, ingreso o

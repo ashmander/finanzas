@@ -1,0 +1,211 @@
+openapi: 3.1.0
+info:
+  title: Finanzas API — 002 registro por voz
+  version: 1.1.0
+  description: |
+    Delta de contrato de la feature 002-voice-entries. Se agrega al contrato de
+    specs/001-account-transactions/contracts/openapi.yaml (mismas convenciones: montos como
+    strings decimales, errores RFC 9457, cookie de sesión y X-CSRF-Token en métodos mutantes).
+    El borrador NO se persiste; para confirmarlo el cliente usa POST /transactions o
+    POST /transfers del contrato 001.
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+
+paths:
+  /voice-drafts:
+    post:
+      summary: Transcribir e interpretar una nota de voz y devolver un borrador (FR-001..007)
+      description: |
+        No registra ningún movimiento. El audio no se almacena (FR-010).
+        Cuenta para la cuota diaria solo si devuelve 200 (FR-015).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [audio, duration_ms]
+              properties:
+                audio:
+                  type: string
+                  format: binary
+                  description: >-
+                    ≤ 512 KB. MIME permitido: audio/webm, audio/mp4, audio/ogg, audio/wav,
+                    audio/mpeg.
+                duration_ms:
+                  type: integer
+                  minimum: 1
+                  maximum: 15500
+                  description: Duración declarada por el cliente (corta a 15 s).
+            encoding:
+              audio:
+                contentType: audio/webm, audio/mp4, audio/ogg, audio/wav, audio/mpeg
+      responses:
+        '200':
+          description: Borrador (puede estar incompleto o con avisos)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VoiceDraftResult' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: Sin cuentas activas (code no_active_accounts)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '413':
+          description: Audio mayor a 512 KB (code audio_too_large)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: >-
+            Audio inválido: audio_too_long, audio_empty, audio_unsupported,
+            audio_unintelligible, o validación de campos
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429':
+          description: rate_limited (3/min) o daily_quota_exceeded (20/día local)
+          headers:
+            Retry-After: { schema: { type: integer, minimum: 1 } }
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502':
+          description: Error del proveedor de transcripción o interpretación (voice_provider_error)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503':
+          description: Registro por voz deshabilitado por configuración (voice_disabled)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /voice-drafts/quota:
+    get:
+      summary: Cuota diaria de notas de voz del usuario (FR-015)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VoiceQuota' }
+        '401': { $ref: '#/components/responses/Problem' }
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: session
+
+  responses:
+    Problem:
+      description: Error RFC 9457
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        code: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+
+    CurrencyCode:
+      type: string
+      pattern: '^[A-Z]{3}$'
+
+    PositiveDecimalString:
+      type: string
+      pattern: '^\d{1,12}(\.\d{1,4})?$'
+
+    VoiceQuota:
+      type: object
+      required: [limit, used, remaining, resets_at]
+      properties:
+        limit: { type: integer, examples: [20] }
+        used: { type: integer, minimum: 0 }
+        remaining: { type: integer, minimum: 0 }
+        resets_at:
+          type: string
+          format: date-time
+          description: Próxima medianoche en la zona horaria del usuario (UTC con offset)
+
+    VoiceDraftKind:
+      type: string
+      enum: [expense, income, transfer]
+
+    VoiceNotice:
+      type: string
+      enum:
+        - unsupported_intent
+        - multiple_entries
+        - future_date
+        - currency_mismatch
+        - same_account
+        - invalid_amount
+
+    VoiceMissingField:
+      type: string
+      enum: [account, from_account, to_account, amount]
+
+    VoiceDraft:
+      type: object
+      required: [kind, transaction_date, missing_fields, notices]
+      properties:
+        kind:
+          oneOf:
+            - $ref: '#/components/schemas/VoiceDraftKind'
+            - type: 'null'
+        account_id: { type: [string, 'null'], format: uuid }
+        from_account_id: { type: [string, 'null'], format: uuid }
+        to_account_id: { type: [string, 'null'], format: uuid }
+        amount:
+          oneOf:
+            - $ref: '#/components/schemas/PositiveDecimalString'
+            - type: 'null'
+        currency:
+          oneOf:
+            - $ref: '#/components/schemas/CurrencyCode'
+            - type: 'null'
+        transaction_date: { type: string, format: date }
+        description: { type: [string, 'null'], maxLength: 140 }
+        category_id: { type: [string, 'null'], format: uuid }
+        missing_fields:
+          type: array
+          items: { $ref: '#/components/schemas/VoiceMissingField' }
+        notices:
+          type: array
+          items: { $ref: '#/components/schemas/VoiceNotice' }
+        confirmable:
+          type: boolean
+          description: true si no faltan campos ni hay avisos que bloqueen (future_date, etc.)
+
+    VoiceDraftResult:
+      type: object
+      required: [transcript, draft, quota]
+      properties:
+        transcript:
+          type: string
+          maxLength: 2000
+          description: Solo para mostrar al usuario; nunca se persiste ni se loguea.
+        draft: { $ref: '#/components/schemas/VoiceDraft' }
+        quota: { $ref: '#/components/schemas/VoiceQuota' }
