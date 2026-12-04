@@ -120,24 +120,24 @@ implementar.
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T050 [P] [US2] Tests unitarios de Transaction (signo por kind, reverso opuesto con misma fecha, reverso no anulable, descripción requerida sin categoría, categoría con kind distinto) en backend/tests/unit/domain/test_transactions.py
-- [ ] T051 [P] [US2] Tests unitarios de casos de uso de categorías (listar sistema+propias, duplicado → 409) en backend/tests/unit/application/test_categories.py
-- [ ] T052 [P] [US2] Tests unitarios de record/void (fecha futura según `User.timezone` con `FakeClock`, cuenta archivada, decimales de moneda, doble anulación → `AlreadyVoidedError`, anular pata de transferencia rechazado) en backend/tests/unit/application/test_transactions.py
-- [ ] T053 [P] [US2] Tests de integración API `/transactions`, `/transactions/{id}`, `/void`, `/categories` (incl. 404 para recursos de otro usuario) en backend/tests/integration/api/test_transactions_api.py
-- [ ] T054 [P] [US2] Test de concurrencia: dos registros simultáneos en la misma cuenta dejan saldo correcto (marker `postgres`) en backend/tests/integration/test_concurrency.py
-- [ ] T055 [P] [US2] Tests de componentes de TransactionForm (monto string, categorías filtradas por kind, fecha default hoy, errores por campo, anular con confirmación) en frontend/tests/unit/transactions.test.tsx
-- [ ] T056 [P] [US2] Escribir E2E de quickstart escenarios 3–6 y 11 (en rojo hasta terminar la UI) en frontend/tests/e2e/transactions.spec.ts
+- [X] T050 [P] [US2] Tests unitarios de Transaction (signo por kind, reverso opuesto con misma fecha, reverso no anulable, descripción requerida sin categoría, categoría con kind distinto) en backend/tests/unit/domain/test_transactions.py
+- [X] T051 [P] [US2] Tests unitarios de casos de uso de categorías (listar sistema+propias, duplicado → 409) en backend/tests/unit/application/test_categories.py
+- [X] T052 [P] [US2] Tests unitarios de record/void (fecha futura según `User.timezone` con `FakeClock`, cuenta archivada, decimales de moneda, doble anulación → `AlreadyVoidedError`, anular pata de transferencia rechazado) en backend/tests/unit/application/test_transactions.py
+- [X] T053 [P] [US2] Tests de integración API `/transactions`, `/transactions/{id}`, `/void`, `/categories` (incl. 404 para recursos de otro usuario) en backend/tests/integration/api/test_transactions_api.py
+- [X] T054 [P] [US2] Test de concurrencia: dos registros simultáneos en la misma cuenta dejan saldo correcto (marker `postgres`) en backend/tests/integration/test_concurrency.py
+- [X] T055 [P] [US2] Tests de componentes de TransactionForm (monto string, categorías filtradas por kind, fecha default hoy, errores por campo, anular con confirmación) en frontend/tests/unit/transactions.test.tsx
+- [X] T056 [P] [US2] Escribir E2E de quickstart escenarios 3–6 y 11 (en rojo hasta terminar la UI) en frontend/tests/e2e/transactions.spec.ts
 
 ### Implementation for User Story 2
 
-- [ ] T057 [P] [US2] Implementar Category según data-model.md › Category.user_id, Category.name, Category.kind en backend/src/finanzas/domain/categories.py
-- [ ] T058 [P] [US2] Implementar Transaction y factoría de reverso según data-model.md › Transaction.user_id, Transaction.kind, Transaction.amount_minor, Transaction.signed_amount_minor, Transaction.currency, Transaction.transaction_date, Transaction.description, Transaction.category_id, Transaction.reverses_id (y Invariantes) en backend/src/finanzas/domain/transactions.py
-- [ ] T059 [US2] Implementar CategoryRepository y TransactionRepository append-only (sin métodos update/delete; `is_voided`/`voided_by_id` derivados); toda consulta de transacciones filtra por el `user_id` del usuario actual (data-model.md › Transaction.user_id); las categorías visibles son `user_id = actual OR user_id IS NULL` (sistema) y solo las propias se crean con el `user_id` actual (data-model.md › Category.user_id); un recurso ajeno devuelve 404 en backend/src/finanzas/infrastructure/repositories.py
-- [ ] T060 [US2] Implementar casos de uso de categorías en backend/src/finanzas/application/categories.py
-- [ ] T061 [US2] Implementar casos de uso record_transaction y void_transaction (cuenta activa, moneda de la cuenta, fecha default hoy en tz del usuario) en backend/src/finanzas/application/transactions.py
-- [ ] T062 [US2] Agregar schemas TransactionCreate, Transaction, Category en backend/src/finanzas/api/schemas.py
-- [ ] T063 [US2] Implementar rutas en backend/src/finanzas/api/routes/transactions.py y backend/src/finanzas/api/routes/categories.py; registrarlas en backend/src/finanzas/main.py
-- [ ] T064 [US2] Implementar formulario de transacción (kind, monto string, fecha default hoy, categoría filtrada por kind, crear categoría inline) y acción anular con confirmación; invalidar queries de cuentas; hasta pasar T055 y T056 en frontend/src/features/transactions/
+- [X] T057 [P] [US2] Implementar Category según data-model.md › Category.user_id, Category.name, Category.kind en backend/src/finanzas/domain/categories.py
+- [X] T058 [P] [US2] Implementar Transaction y factoría de reverso según data-model.md › Transaction.user_id, Transaction.kind, Transaction.amount_minor, Transaction.signed_amount_minor, Transaction.currency, Transaction.transaction_date, Transaction.description, Transaction.category_id, Transaction.reverses_id (y Invariantes) en backend/src/finanzas/domain/transactions.py
+- [X] T059 [US2] Implementar CategoryRepository y TransactionRepository append-only (sin métodos update/delete; `is_voided`/`voided_by_id` derivados); toda consulta de transacciones filtra por el `user_id` del usuario actual (data-model.md › Transaction.user_id); las categorías visibles son `user_id = actual OR user_id IS NULL` (sistema) y solo las propias se crean con el `user_id` actual (data-model.md › Category.user_id); un recurso ajeno devuelve 404 en backend/src/finanzas/infrastructure/repositories.py
+- [X] T060 [US2] Implementar casos de uso de categorías en backend/src/finanzas/application/categories.py
+- [X] T061 [US2] Implementar casos de uso record_transaction y void_transaction (cuenta activa, moneda de la cuenta, fecha default hoy en tz del usuario) en backend/src/finanzas/application/transactions.py
+- [X] T062 [US2] Agregar schemas TransactionCreate, Transaction, Category en backend/src/finanzas/api/schemas.py
+- [X] T063 [US2] Implementar rutas en backend/src/finanzas/api/routes/transactions.py y backend/src/finanzas/api/routes/categories.py; registrarlas en backend/src/finanzas/main.py
+- [X] T064 [US2] Implementar formulario de transacción (kind, monto string, fecha default hoy, categoría filtrada por kind, crear categoría inline) y acción anular con confirmación; invalidar queries de cuentas; hasta pasar T055 y T056 en frontend/src/features/transactions/
 
 **Checkpoint**: US1 + US2 = MVP completo; T053–T056 en verde
 

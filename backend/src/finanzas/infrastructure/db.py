@@ -11,7 +11,9 @@ from sqlalchemy.pool import StaticPool
 
 from finanzas.infrastructure.repositories import (
     SqlAccountRepository,
+    SqlCategoryRepository,
     SqlSessionRepository,
+    SqlTransactionRepository,
     SqlUserRepository,
 )
 
@@ -54,6 +56,8 @@ class SqlAlchemyUnitOfWork:
         self.users = SqlUserRepository(self._session)
         self.sessions = SqlSessionRepository(self._session)
         self.accounts = SqlAccountRepository(self._session)
+        self.categories = SqlCategoryRepository(self._session)
+        self.transactions = SqlTransactionRepository(self._session)
 
     def __enter__(self) -> Self:
         return self

@@ -9,7 +9,11 @@ from types import TracebackType
 from uuid import UUID
 
 from finanzas.domain.accounts import Account, AccountStatus, LedgerTotals
+from finanzas.domain.categories import Category, CategoryKind
+from finanzas.domain.errors import AlreadyVoidedError
+from finanzas.domain.transactions import Transaction
 from finanzas.domain.users import Session, User
+from finanzas.infrastructure.seed import system_category_rows
 
 
 class FakeClock:
@@ -109,16 +113,94 @@ class InMemoryAccounts:
             None,
         )
 
+    # Recorded transactions also count towards balances (wired by FakeUnitOfWork).
+    transactions: InMemoryTransactions | None = None
+
+    def _amounts(self, account_id: UUID) -> list[int]:
+        recorded = (
+            [
+                t.signed_amount.to_minor()
+                for t in self.transactions.items.values()
+                if t.account_id == account_id
+            ]
+            if self.transactions
+            else []
+        )
+        return self.ledger.get(account_id, []) + recorded
+
     def has_transactions(self, account_id: UUID) -> bool:
-        return bool(self.ledger.get(account_id))
+        return bool(self._amounts(account_id))
 
     def ledger_totals(self, account_ids: Collection[UUID]) -> dict[UUID, LedgerTotals]:
         return {
             account_id: LedgerTotals(
-                signed_sum_minor=sum(self.ledger.get(account_id, [])),
-                count=len(self.ledger.get(account_id, [])),
+                signed_sum_minor=sum(self._amounts(account_id)),
+                count=len(self._amounts(account_id)),
             )
             for account_id in account_ids
+        }
+
+
+def _system_categories() -> dict[UUID, Category]:
+    rows = system_category_rows()
+    return {
+        UUID(str(r["id"])): Category(
+            id=UUID(str(r["id"])),
+            user_id=None,
+            name=str(r["name"]),
+            kind=CategoryKind(str(r["kind"])),
+        )
+        for r in rows
+    }
+
+
+@dataclass
+class InMemoryCategories:
+    items: dict[UUID, Category] = field(default_factory=_system_categories)
+
+    def add(self, category: Category) -> None:
+        self.items[category.id] = category
+
+    def _visible(self, user_id: UUID) -> list[Category]:
+        return [c for c in self.items.values() if c.user_id in (None, user_id)]
+
+    def list_visible(self, user_id: UUID, kind: CategoryKind | None) -> list[Category]:
+        return sorted(
+            (c for c in self._visible(user_id) if kind is None or c.kind is kind),
+            key=lambda c: (c.kind.value, c.name.casefold()),
+        )
+
+    def get_visible(self, user_id: UUID, category_id: UUID) -> Category | None:
+        category = self.items.get(category_id)
+        return category if category and category.user_id in (None, user_id) else None
+
+    def find_visible_by_name(self, user_id: UUID, kind: CategoryKind, name: str) -> Category | None:
+        return next(
+            (c for c in self._visible(user_id) if c.kind is kind and c.has_name(name)), None
+        )
+
+
+@dataclass
+class InMemoryTransactions:
+    items: dict[UUID, Transaction] = field(default_factory=dict)
+
+    def add(self, transaction: Transaction) -> None:
+        if transaction.reverses_id and transaction.reverses_id in self.voided_by(
+            [transaction.reverses_id]
+        ):
+            raise AlreadyVoidedError
+        self.items[transaction.id] = transaction
+
+    def get(self, user_id: UUID, transaction_id: UUID) -> Transaction | None:
+        tx = self.items.get(transaction_id)
+        return tx if tx and tx.user_id == user_id else None
+
+    def voided_by(self, transaction_ids: Collection[UUID]) -> dict[UUID, UUID]:
+        wanted = set(transaction_ids)
+        return {
+            t.reverses_id: t.id
+            for t in self.items.values()
+            if t.reverses_id is not None and t.reverses_id in wanted
         }
 
 
@@ -126,7 +208,9 @@ class FakeUnitOfWork:
     def __init__(self) -> None:
         self.users = InMemoryUsers()
         self.sessions = InMemorySessions()
-        self.accounts = InMemoryAccounts()
+        self.categories = InMemoryCategories()
+        self.transactions = InMemoryTransactions()
+        self.accounts = InMemoryAccounts(transactions=self.transactions)
         self.commits = 0
 
     def __enter__(self) -> FakeUnitOfWork:

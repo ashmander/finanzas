@@ -5,7 +5,7 @@ Every query that returns user data MUST be scoped by the owner's `user_id` (FR-0
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterator
+from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager
 from datetime import datetime
 from uuid import UUID
@@ -15,17 +15,27 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 
 from finanzas.domain.accounts import Account, AccountStatus, AccountType, LedgerTotals
-from finanzas.domain.errors import DuplicateAccountNameError
+from finanzas.domain.categories import Category, CategoryKind
+from finanzas.domain.errors import (
+    AlreadyVoidedError,
+    DomainError,
+    DuplicateAccountNameError,
+    DuplicateCategoryError,
+)
 from finanzas.domain.money import Currency, Money
+from finanzas.domain.transactions import Transaction, TransactionKind
 from finanzas.domain.users import Session, User
 from finanzas.infrastructure.models import (
     AccountModel,
+    CategoryModel,
     SessionModel,
     TransactionModel,
     UserModel,
 )
 
 _ACTIVE_NAME_INDEX = "uq_accounts_user_active_name"
+_CATEGORY_NAME_INDEX = "uq_categories_user_kind_name"
+_REVERSES_COLUMN = "reverses_id"
 
 
 class SqlUserRepository:
@@ -90,7 +100,7 @@ class SqlAccountRepository:
         self._db = db
 
     def add(self, account: Account) -> None:
-        with _duplicate_name_guard(self._db):
+        with _integrity_guard(self._db, _ACTIVE_NAME_INDEX, _duplicate_account_name):
             self._db.add(
                 AccountModel(
                     id=account.id,
@@ -101,7 +111,7 @@ class SqlAccountRepository:
             )
 
     def update(self, account: Account) -> None:
-        with _duplicate_name_guard(self._db):
+        with _integrity_guard(self._db, _ACTIVE_NAME_INDEX, _duplicate_account_name):
             self._db.execute(
                 update(AccountModel)
                 .where(AccountModel.id == account.id, AccountModel.user_id == account.user_id)
@@ -156,16 +166,128 @@ class SqlAccountRepository:
         return totals
 
 
+class SqlCategoryRepository:
+    def __init__(self, db: DbSession) -> None:
+        self._db = db
+
+    def add(self, category: Category) -> None:
+        with _integrity_guard(self._db, _CATEGORY_NAME_INDEX, _duplicate_category):
+            self._db.add(
+                CategoryModel(
+                    id=category.id,
+                    user_id=category.user_id,
+                    name=category.name,
+                    kind=category.kind.value,
+                )
+            )
+
+    def list_visible(self, user_id: UUID, kind: CategoryKind | None) -> list[Category]:
+        query = select(CategoryModel).where(
+            (CategoryModel.user_id == user_id) | CategoryModel.user_id.is_(None)
+        )
+        if kind is not None:
+            query = query.where(CategoryModel.kind == kind.value)
+        categories = [_to_category(row) for row in self._db.scalars(query)]
+        return sorted(categories, key=lambda c: (c.kind.value, c.name.casefold()))
+
+    def get_visible(self, user_id: UUID, category_id: UUID) -> Category | None:
+        row = self._db.get(CategoryModel, category_id)
+        if row is None or row.user_id not in (None, user_id):
+            return None
+        return _to_category(row)
+
+    def find_visible_by_name(self, user_id: UUID, kind: CategoryKind, name: str) -> Category | None:
+        # casefold() in Python: SQLite's lower() only folds ASCII.
+        return next((c for c in self.list_visible(user_id, kind) if c.has_name(name)), None)
+
+
+class SqlTransactionRepository:
+    """Append-only: no update or delete methods on purpose (FR-008)."""
+
+    def __init__(self, db: DbSession) -> None:
+        self._db = db
+
+    def add(self, transaction: Transaction) -> None:
+        with _integrity_guard(self._db, _REVERSES_COLUMN, AlreadyVoidedError):
+            self._db.add(
+                TransactionModel(
+                    id=transaction.id,
+                    user_id=transaction.user_id,
+                    account_id=transaction.account_id,
+                    kind=transaction.kind.value,
+                    amount_minor=transaction.amount.to_minor(),
+                    signed_amount_minor=transaction.signed_amount.to_minor(),
+                    currency=transaction.currency.code,
+                    transaction_date=transaction.transaction_date,
+                    recorded_at=transaction.recorded_at,
+                    description=transaction.description,
+                    category_id=transaction.category_id,
+                    transfer_id=transaction.transfer_id,
+                    reverses_id=transaction.reverses_id,
+                )
+            )
+
+    def get(self, user_id: UUID, transaction_id: UUID) -> Transaction | None:
+        row = self._db.scalars(
+            select(TransactionModel).where(
+                TransactionModel.id == transaction_id, TransactionModel.user_id == user_id
+            )
+        ).one_or_none()
+        return _to_transaction(row) if row else None
+
+    def voided_by(self, transaction_ids: Collection[UUID]) -> dict[UUID, UUID]:
+        if not transaction_ids:
+            return {}
+        rows = self._db.execute(
+            select(TransactionModel.reverses_id, TransactionModel.id).where(
+                TransactionModel.reverses_id.in_(list(transaction_ids))
+            )
+        )
+        return {original: reversal for original, reversal in rows if original is not None}
+
+
 @contextmanager
-def _duplicate_name_guard(db: DbSession) -> Iterator[None]:
-    """Translate the unique-active-name index violation (concurrent create) into FR-002."""
+def _integrity_guard(
+    db: DbSession, marker: str, error: Callable[[], DomainError]
+) -> Iterator[None]:
+    """Translate a known unique-constraint violation (concurrent request) into a domain error."""
     try:
         yield
         db.flush()
     except IntegrityError as exc:
-        if _ACTIVE_NAME_INDEX in str(exc.orig):
-            raise DuplicateAccountNameError(field="name") from None
+        if marker in str(exc.orig):
+            raise error() from None
         raise
+
+
+def _duplicate_account_name() -> DomainError:
+    return DuplicateAccountNameError(field="name")
+
+
+def _duplicate_category() -> DomainError:
+    return DuplicateCategoryError(field="name")
+
+
+def _to_category(row: CategoryModel) -> Category:
+    return Category(id=row.id, user_id=row.user_id, name=row.name, kind=CategoryKind(row.kind))
+
+
+def _to_transaction(row: TransactionModel) -> Transaction:
+    currency = Currency.of(row.currency)
+    return Transaction(
+        id=row.id,
+        user_id=row.user_id,
+        account_id=row.account_id,
+        kind=TransactionKind(row.kind),
+        amount=Money.from_minor(row.amount_minor, currency),
+        signed_amount=Money.from_minor(row.signed_amount_minor, currency),
+        transaction_date=row.transaction_date,
+        recorded_at=row.recorded_at,
+        description=row.description,
+        category_id=row.category_id,
+        transfer_id=row.transfer_id,
+        reverses_id=row.reverses_id,
+    )
 
 
 def _account_values(account: Account) -> dict[str, object]:

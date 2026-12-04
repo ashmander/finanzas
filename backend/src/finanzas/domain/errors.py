@@ -61,6 +61,26 @@ class InvalidAccountError(BusinessRuleError):
     title = "Invalid account data"
 
 
+class InvalidCategoryError(BusinessRuleError):
+    code = "invalid_category"
+    title = "Invalid category data"
+
+
+class CategoryKindMismatchError(BusinessRuleError):
+    code = "category_kind_mismatch"
+    title = "Category does not match the transaction kind"
+
+
+class InvalidTransactionError(BusinessRuleError):
+    code = "invalid_transaction"
+    title = "Invalid transaction data"
+
+
+class NotVoidableError(BusinessRuleError):
+    code = "not_voidable"
+    title = "This transaction cannot be voided"
+
+
 class AccountArchivedError(BusinessRuleError):
     code = "account_archived"
     title = "Account is archived"

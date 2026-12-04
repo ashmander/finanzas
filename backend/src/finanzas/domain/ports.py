@@ -9,6 +9,8 @@ from typing import Protocol, Self
 from uuid import UUID
 
 from finanzas.domain.accounts import Account, AccountStatus, LedgerTotals
+from finanzas.domain.categories import Category, CategoryKind
+from finanzas.domain.transactions import Transaction
 from finanzas.domain.users import Session, User
 
 
@@ -74,12 +76,48 @@ class AccountRepository(Protocol):
         ...
 
 
+class CategoryRepository(Protocol):
+    """Visible categories are the system ones plus the user's own (FR-009, FR-015)."""
+
+    def add(self, category: Category) -> None:
+        """Raises DuplicateCategoryError if the DB rejects a concurrent duplicate."""
+        ...
+
+    def list_visible(self, user_id: UUID, kind: CategoryKind | None) -> list[Category]: ...
+
+    def get_visible(self, user_id: UUID, category_id: UUID) -> Category | None: ...
+
+    def find_visible_by_name(
+        self, user_id: UUID, kind: CategoryKind, name: str
+    ) -> Category | None: ...
+
+
+class TransactionRepository(Protocol):
+    """Append-only (FR-008): there is deliberately no update or delete."""
+
+    def add(self, transaction: Transaction) -> None:
+        """Raises AlreadyVoidedError if another reversal of the same original exists."""
+        ...
+
+    def get(self, user_id: UUID, transaction_id: UUID) -> Transaction | None: ...
+
+    def voided_by(self, transaction_ids: Collection[UUID]) -> dict[UUID, UUID]:
+        """Map original id → id of the reversal that voided it, for the given ids."""
+        ...
+
+
 class UnitOfWork(Protocol):
     @property
     def users(self) -> UserRepository: ...
 
     @property
     def accounts(self) -> AccountRepository: ...
+
+    @property
+    def categories(self) -> CategoryRepository: ...
+
+    @property
+    def transactions(self) -> TransactionRepository: ...
 
     @property
     def sessions(self) -> SessionRepository: ...

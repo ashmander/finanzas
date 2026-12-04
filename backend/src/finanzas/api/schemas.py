@@ -5,14 +5,16 @@ Amounts travel as decimal strings, never JSON numbers (research.md R1).
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 from finanzas.domain.accounts import AccountType, AccountView
+from finanzas.domain.categories import Category, CategoryKind
 from finanzas.domain.money import Currency, Money
+from finanzas.domain.transactions import TransactionKind, TransactionView
 from finanzas.domain.users import User
 
 CurrencyCode = Annotated[str, Field(pattern=r"^[A-Z]{3}$", examples=["COP"])]
@@ -149,3 +151,82 @@ class AccountUpdate(ApiModel):
             if any(value is None for value in data.values()):
                 raise ValueError("Fields cannot be null")
         return data
+
+
+# --- Categories and transactions (US2) -----------------------------------------------------
+
+
+class CategoryOut(ApiModel):
+    id: UUID
+    name: str
+    kind: CategoryKind
+    is_system: bool
+
+    @classmethod
+    def from_category(cls, category: Category) -> CategoryOut:
+        return cls(
+            id=category.id, name=category.name, kind=category.kind, is_system=category.is_system
+        )
+
+
+class CategoryCreate(ApiModel):
+    name: Annotated[str, Field(min_length=1, max_length=40)]
+    kind: CategoryKind
+
+
+class TransactionCreate(ApiModel):
+    account_id: UUID
+    kind: Literal["income", "expense"]
+    amount: PositiveDecimalString
+    transaction_date: date | None = Field(
+        default=None, description="Default = hoy (tz del usuario)"
+    )
+    description: Annotated[str, Field(max_length=200)] | None = None
+    category_id: UUID | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _no_null_date_or_description(cls, data: Any) -> Any:
+        # Omit them instead: the contract only allows null for category_id.
+        if isinstance(data, dict):
+            for field in ("transaction_date", "description"):
+                if field in data and data[field] is None:
+                    raise ValueError(f"{field} cannot be null")
+        return data
+
+
+class TransactionOut(ApiModel):
+    id: UUID
+    account_id: UUID
+    kind: TransactionKind
+    amount: DecimalString
+    signed_amount: DecimalString
+    currency: CurrencyCode
+    transaction_date: date
+    recorded_at: datetime
+    description: str | None
+    category: CategoryOut | None
+    transfer_id: UUID | None
+    reverses_id: UUID | None
+    voided_by_id: UUID | None
+    is_voided: bool
+
+    @classmethod
+    def from_view(cls, view: TransactionView) -> TransactionOut:
+        tx = view.transaction
+        return cls(
+            id=tx.id,
+            account_id=tx.account_id,
+            kind=tx.kind,
+            amount=str(tx.amount),
+            signed_amount=str(tx.signed_amount),
+            currency=tx.currency.code,
+            transaction_date=tx.transaction_date,
+            recorded_at=tx.recorded_at,
+            description=tx.description,
+            category=CategoryOut.from_category(view.category) if view.category else None,
+            transfer_id=tx.transfer_id,
+            reverses_id=tx.reverses_id,
+            voided_by_id=view.voided_by_id,
+            is_voided=view.is_voided,
+        )

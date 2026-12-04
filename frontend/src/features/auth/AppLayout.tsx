@@ -6,6 +6,7 @@ import { useLogout, useSession } from './hooks'
 const NAV_ITEMS = [
   { to: '/', label: 'Resumen', end: true },
   { to: '/accounts', label: 'Cuentas', end: false },
+  { to: '/transactions/new', label: 'Registrar', end: false },
 ]
 
 export function AppLayout() {

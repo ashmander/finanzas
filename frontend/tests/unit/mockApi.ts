@@ -21,8 +21,9 @@ export function problem(
   status: number,
   title: string,
   errors?: { field: string; message: string }[],
+  type = 'about:blank',
 ) {
-  return new Response(JSON.stringify({ type: 'about:blank', title, status, errors }), {
+  return new Response(JSON.stringify({ type, title, status, errors }), {
     status,
     headers: { 'Content-Type': 'application/problem+json' },
   })
