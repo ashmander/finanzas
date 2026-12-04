@@ -1,0 +1,68 @@
+# ADR 0005: Protección de datos personales (Ley 1581 de 2012)
+
+- **Estado**: Propuesto
+- **Fecha**: 2026-12-04
+- **Relacionado**: [ADR 0003](0003-session-auth.md), [ADR 0004](0004-cloud-gcp.md)
+
+> Esto no es asesoría legal. Validar con un abogado de datos y consumo antes de abrir la app a
+> terceros o cobrar suscripción.
+
+## Contexto
+
+La app trata datos personales y financieros de personas en Colombia. Aplican la **Ley 1581 de
+2012** (Habeas Data) y el Decreto 1377 de 2013 (compilado en el Decreto 1074 de 2015), con la
+**SIC** como autoridad. La feature 002 agrega audio de voz y envía texto a un proveedor de IA
+en el exterior (OpenAI, EE.UU.). Al cobrar suscripción aplican además el Estatuto del
+Consumidor (Ley 1480 de 2011) y obligaciones tributarias (DIAN).
+
+## Decisión
+
+Cumplir el siguiente checklist. Lo marcado **[uso personal]** puede esperar mientras el único
+usuario sea el dueño; todo lo demás aplica desde el primer despliegue.
+
+### Habeas Data (Ley 1581)
+
+- [ ] **Autorización** previa, expresa e informada en el registro (checkbox no premarcado),
+      guardando fecha y versión de la política aceptada. **[uso personal]**
+- [ ] **Política de Tratamiento de Datos** pública: responsable, finalidades, derechos, canal
+      de contacto, proveedores (encargados) y países. **[uso personal]**
+- [ ] **Derechos del titular**: conocer, actualizar, rectificar, suprimir y revocar. Exportar
+      datos y eliminar cuenta desde la app; consultas en ≤ 10 días hábiles, reclamos en ≤ 15.
+      **[uso personal]**
+- [ ] **Transmisión internacional** (GCP, Neon, OpenAI, Phoenix procesan por cuenta de la app):
+      aceptar los DPA de cada proveedor como contrato de transmisión y listarlos en la política.
+- [ ] **Transferencias** solo a países adecuados según la SIC (EE.UU. lo es; verificar la lista
+      vigente). No usar proveedores que procesen en países no adecuados (p. ej. DeepSeek API
+      oficial, China) sin autorización expresa.
+- [ ] **Audio de voz**: no se almacena; se transcribe y se descarta. Como la voz puede ser dato
+      biométrico (sensible) si identifica a la persona, no se usa para identificar y se declara
+      en la política.
+- [ ] **Seguridad**: cifrado en tránsito (HTTPS) y reposo (proveedor), sesiones según ADR 0003,
+      logs y trazas sin datos financieros ni transcripciones, backups probados.
+- [ ] **Minimización**: al LLM solo se envía lo necesario (transcripción, cuentas, categorías,
+      fecha); nada de emails ni otros datos de la cuenta.
+- [ ] **Incidentes**: procedimiento para reportar a la SIC y a los titulares.
+- [ ] **RNBD** (Registro Nacional de Bases de Datos): solo obligatorio para sociedades con
+      activos > 100.000 UVT; revisar al constituir empresa.
+
+### No aplica (hoy)
+
+- **Ley 1266 de 2008** (datos crediticios): la app no reporta a centrales de riesgo.
+- **Superfinanciera**: la app no mueve dinero. Reevaluar si se integran bancos (finanzas
+  abiertas).
+
+### Suscripción paga (cuando se cobre)
+
+- [ ] Términos y condiciones; precio total con IVA visible antes de pagar.
+- [ ] **Derecho de retracto** (5 días hábiles) y reversión del pago (Ley 1480, arts. 47 y 51).
+- [ ] Cancelación sencilla de la suscripción.
+- [ ] RUT, **facturación electrónica DIAN**, IVA 19 % sobre servicios digitales; evaluar SAS.
+- [ ] Pasarela local (Wompi, PayU, Mercado Pago).
+- [ ] Términos comerciales de los proveedores de IA permiten uso en producto propio (API, no
+      planes de consumidor).
+
+## Consecuencias
+
+- Desplegar en EE.UU. y usar proveedores con DPA mantiene simples las transmisiones.
+- Exportar y eliminar cuenta pasa a ser requisito antes de abrir a terceros.
+- La elección de proveedor de IA tiene restricción legal, no solo técnica o de costo.

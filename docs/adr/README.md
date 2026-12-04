@@ -9,3 +9,5 @@ que lo marque como *Superseded*.
 | [0001](0001-money-representation.md) | Representación del dinero y política de redondeo | Aceptado |
 | [0002](0002-derived-balances.md) | Saldos derivados, transacciones append-only | Aceptado |
 | [0003](0003-session-auth.md) | Autenticación con sesión server-side y CSRF | Aceptado |
+| [0004](0004-cloud-gcp.md) | Despliegue en GCP serverless con Neon y OpenAI | Propuesto |
+| [0005](0005-proteccion-datos.md) | Protección de datos personales (Ley 1581) | Propuesto |
