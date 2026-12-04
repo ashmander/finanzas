@@ -18,7 +18,7 @@ generado desde OpenAPI. Detalle en [research.md](./research.md).
 **Language/Version**: Python 3.13 (backend), TypeScript 5.x strict (frontend)
 
 **Primary Dependencies**: FastAPI, Pydantic v2, SQLAlchemy 2.x (sync), Alembic, argon2-cffi,
-structlog, slowapi · React 19, Vite, React Router, TanStack Query, React Hook Form + Zod,
+structlog · React 19, Vite, React Router, TanStack Query, React Hook Form + Zod,
 openapi-typescript + openapi-fetch, Tailwind CSS
 
 **Storage**: SQLite (dev, WAL + foreign keys) · PostgreSQL 17 (CI integración y producción)
