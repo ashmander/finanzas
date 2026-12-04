@@ -5,6 +5,14 @@ import { expect, test, type Page } from '@playwright/test'
 
 const PASSWORD = 'correct horse battery'
 
+// Fake microphone for the /voice scenario (spec 002); launch options must be file-level.
+test.use({
+  permissions: ['microphone'],
+  launchOptions: {
+    args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+  },
+})
+
 async function expectAccessible(page: Page, name: string) {
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -100,4 +108,71 @@ test('el enlace para saltar al contenido lleva al contenido principal', async ({
   await expect(skip).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.locator('main')).toBeFocused()
+})
+
+async function csrfToken(page: Page): Promise<string> {
+  const me = (await (await page.request.get('/api/v1/me')).json()) as { csrf_token: string }
+  return me.csrf_token
+}
+
+test.describe('registro por voz', () => {
+  // T047 (spec 002): /voice is accessible while recording and with an incomplete draft.
+  test('la página de voz es accesible grabando y con el borrador', async ({ page }, testInfo) => {
+    await page.goto('/register')
+    await page
+      .getByLabel('Email')
+      .fill(`e2e-a11y-voice-${testInfo.project.name}-${Date.now()}@example.com`)
+    await page.getByLabel('Contraseña').fill(PASSWORD)
+    await page.getByRole('button', { name: 'Crear cuenta' }).click()
+    await expect(page.getByRole('heading', { name: 'Resumen' })).toBeVisible()
+    for (const name of ['Nu', 'Bancolombia']) {
+      await page.request.post('/api/v1/accounts', {
+        data: { name, type: 'savings', currency: 'COP' },
+        headers: { 'X-CSRF-Token': await csrfToken(page) },
+      })
+    }
+
+    const quota = { limit: 20, used: 0, remaining: 20, resets_at: '2026-12-03T05:00:00Z' }
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(
+      new Date(),
+    )
+    await page.route('**/api/v1/voice-drafts/quota', (route) => route.fulfill({ json: quota }))
+    await page.route('**/api/v1/voice-drafts', (route) =>
+      route.fulfill({
+        json: {
+          transcript: 'pagué 30 mil de almuerzo',
+          draft: {
+            kind: 'expense',
+            account_id: null,
+            from_account_id: null,
+            to_account_id: null,
+            amount: '30000',
+            currency: null,
+            transaction_date: today,
+            description: 'almuerzo',
+            category_id: null,
+            missing_fields: ['account'],
+            notices: [],
+            confirmable: false,
+          },
+          quota: { ...quota, used: 1, remaining: 19 },
+        },
+      }),
+    )
+
+    await page.getByRole('navigation').getByRole('link', { name: 'Voz' }).click()
+    await expect(page).toHaveTitle(/· Finanzas$/)
+    await expectAccessible(page, 'voz inicial')
+
+    await page.getByRole('button', { name: 'Grabar' }).click()
+    await expect(page.getByText(/Quedan \d+ s/)).toBeVisible()
+    await expectAccessible(page, 'voz grabando')
+
+    await page.getByRole('button', { name: 'Detener' }).click()
+    await expect(page.getByLabel('Cuenta')).toHaveAccessibleDescription('Elige una cuenta')
+    await expectAccessible(page, 'voz borrador con cuenta faltante')
+
+    await page.getByRole('radio', { name: 'Transferencia' }).check()
+    await expectAccessible(page, 'voz borrador de transferencia')
+  })
 })

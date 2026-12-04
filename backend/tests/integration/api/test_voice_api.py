@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import tempfile
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -14,7 +16,7 @@ from finanzas.config import Settings
 from finanzas.domain.errors import VoiceProviderError
 from finanzas.domain.voice import InterpretedKind
 from finanzas.infrastructure.ai.factory import DisabledVoice
-from finanzas.infrastructure.models import TransactionModel, TransferModel
+from finanzas.infrastructure.models import Base, TransactionModel, TransferModel
 from tests.fakes import FakeClock, FakeEntryInterpreter, FakeSpeechToText, interpretation
 from tests.helpers import API, assert_problem, register_and_login
 
@@ -128,6 +130,31 @@ def test_transfer_note_drafts_and_confirms_through_the_transfer_endpoint(
     assert confirmed.status_code == 201, confirmed.text
     balances = {a["id"]: a["balance"] for a in ana.get(f"{API}/accounts").json()}
     assert balances == {bancolombia["id"]: "300000.00", nu["id"]: "200000.00"}
+
+
+def test_audio_is_never_stored(
+    app: FastAPI,
+    ana: TestClient,
+    fakes: tuple[FakeSpeechToText, FakeEntryInterpreter],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # FR-010 (analyze E5): not in the database nor spilled to disk, success or error
+    marker = b"AUDIO-MARKER-7f3a"
+    audio = b"\x1aE\xdf\xa3" + marker * 1000  # ~17 KB, far below the 512 KB limit
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+
+    assert post_note(ana, audio=audio).status_code == 200
+    fakes[0].error = VoiceProviderError()
+    assert post_note(ana, audio=audio).status_code == 502
+
+    assert fakes[0].calls[0][0] == audio  # the provider got it...
+    with app.state.engine.connect() as conn:  # ...but no table kept it
+        for table in Base.metadata.sorted_tables:
+            for row in conn.execute(select(table)):
+                assert all(
+                    marker not in (v if isinstance(v, bytes) else str(v).encode()) for v in row
+                ), table.name
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_quota_endpoint(ana: TestClient, fakes: object) -> None:

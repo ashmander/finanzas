@@ -1,6 +1,6 @@
 # ADR 0004: Despliegue en GCP serverless con Neon y OpenAI
 
-- **Estado**: Propuesto (por ahora la app corre solo en local)
+- **Estado**: Aceptado (el despliegue está pendiente: por ahora la app corre solo en local)
 - **Fecha**: 2026-12-04
 - **Feature**: [002-voice-entries](../../specs/) (registro por voz)
 

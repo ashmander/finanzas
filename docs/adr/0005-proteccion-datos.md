@@ -1,6 +1,6 @@
 # ADR 0005: Protección de datos personales (Ley 1581 de 2012)
 
-- **Estado**: Propuesto
+- **Estado**: Aceptado (ítems marcados: cumplidos en la feature 002)
 - **Fecha**: 2026-12-04
 - **Relacionado**: [ADR 0003](0003-session-auth.md), [ADR 0004](0004-cloud-gcp.md)
 
@@ -34,12 +34,14 @@ usuario sea el dueño; todo lo demás aplica desde el primer despliegue.
 - [ ] **Transferencias** solo a países adecuados según la SIC (EE.UU. lo es; verificar la lista
       vigente). No usar proveedores que procesen en países no adecuados (p. ej. DeepSeek API
       oficial, China) sin autorización expresa.
-- [ ] **Audio de voz**: no se almacena; se transcribe y se descarta. Como la voz puede ser dato
+- [x] **Audio de voz**: no se almacena; se transcribe y se descarta. Como la voz puede ser dato
       biométrico (sensible) si identifica a la persona, no se usa para identificar y se declara
-      en la política.
+      en la política. *Hecho en 002* (con test); declararlo queda con la política de datos.
 - [ ] **Seguridad**: cifrado en tránsito (HTTPS) y reposo (proveedor), sesiones según ADR 0003,
       logs y trazas sin datos financieros ni transcripciones, backups probados.
-- [ ] **Minimización**: al LLM solo se envía lo necesario (transcripción, cuentas, categorías,
+      *Hecho en 002*: redacción de logs y trazas (con tests), backups probados. *Pendiente*:
+      HTTPS y cifrado en reposo, al desplegar (ADR 0004).
+- [x] **Minimización**: al LLM solo se envía lo necesario (transcripción, cuentas, categorías,
       fecha); nada de emails ni otros datos de la cuenta.
 - [ ] **Incidentes**: procedimiento para reportar a la SIC y a los titulares.
 - [ ] **RNBD** (Registro Nacional de Bases de Datos): solo obligatorio para sociedades con

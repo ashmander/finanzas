@@ -144,13 +144,13 @@ separado.
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T046 [P] Agregar los casos límite de quickstart.md a frontend/tests/e2e/voice.spec.ts: audio ininteligible (422), límite por minuto (429), proveedor caído (502) con el registro manual disponible
-- [ ] T047 [P] Agregar el escenario de voz a frontend/tests/e2e/a11y.spec.ts (axe sobre `/voice` en los estados grabando y borrador)
+- [x] T046 [P] Agregar los casos límite de quickstart.md a frontend/tests/e2e/voice.spec.ts: audio ininteligible (422), límite por minuto (429), proveedor caído (502) con el registro manual disponible
+- [x] T047 [P] Agregar el escenario de voz a frontend/tests/e2e/a11y.spec.ts (axe sobre `/voice` en los estados grabando y borrador)
 - [ ] T048 Crear backend/evals/voice/cases.yaml con 30 frases en español colombiano (gastos, ingresos, transferencias, ambiguas, no soportadas, coloquiales: "lucas", "palos", "ayer", "el lunes"), un contexto de cuentas y categorías ficticias, y el resultado esperado de cada una (data-model.md › Interpretation.kind). Incluir obligatoriamente: (a) una cuenta activa con nombre que también es concepto ("Vacaciones": "gasté mil de vacaciones para comprar agua" → `account_ref` de Vacaciones, no descripción); (b) una nota que nombra una cuenta archivada o inexistente → `account_ref: unknown`
 - [ ] T049 Crear backend/evals/voice/run_eval.py (`python -m evals.voice.run_eval`): usa el `EntryInterpreter` real desde texto, compara tipo, cuenta, monto y fecha, cuenta cuentas o montos inventados (SC-006) y escribe backend/evals/voice/results/<fecha>.md, incluyendo tokens de entrada/salida y costo promedio del intérprete por frase. **Correrlo una sola vez** y registrar el resultado (meta ≥ 27/30, SC-003); repetir solo ante mal funcionamiento o cambio de proveedor/modelo (FR-019)
 - [ ] T050 [P] Medir a mano con 10 notas reales: SC-002 (borrador < 5 s en al menos 9), SC-001 (flujo completo < 20 s) y SC-007 (costo IA por nota < USD 0,003 sumando minutos de STT y tokens, leídos de los spans en Phoenix); anotarlo en backend/evals/voice/results/<fecha>.md
-- [ ] T051 [P] Actualizar CHANGELOG.md (registro por voz) y README.md (cómo habilitar la voz, `FINANZAS_*` y Phoenix opcional, enlace a specs/002-voice-entries/quickstart.md)
-- [ ] T052 [P] Pasar ADR 0004 y 0005 a "Aceptado" en docs/adr/README.md y docs/adr/0004-cloud-gcp.md / docs/adr/0005-proteccion-datos.md, marcando en ADR 0005 los ítems ya cumplidos (audio no almacenado, minimización, redacción)
+- [x] T051 [P] Actualizar CHANGELOG.md (registro por voz) y README.md (cómo habilitar la voz, `FINANZAS_*` y Phoenix opcional, enlace a specs/002-voice-entries/quickstart.md)
+- [x] T052 [P] Pasar ADR 0004 y 0005 a "Aceptado" en docs/adr/README.md y docs/adr/0004-cloud-gcp.md / docs/adr/0005-proteccion-datos.md, marcando en ADR 0005 los ítems ya cumplidos (audio no almacenado, minimización, redacción)
 - [ ] T053 Correr los quality gates completos (ruff, mypy, pytest con cobertura ≥ 90 % en dominio y ≥ 80 % global, pip-audit, lint/typecheck/vitest/build/pnpm audit, Playwright) y validar a mano quickstart.md › Validación manual
 
 ---

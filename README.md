@@ -25,6 +25,28 @@ uv run fastapi dev src/finanzas/main.py
 cd frontend && pnpm install && pnpm dev
 ```
 
+O todo en contenedores (PostgreSQL + backend + frontend + Phoenix):
+
+```bash
+docker compose up --build   # app en http://localhost:5173, Phoenix en http://localhost:6006
+```
+
+### Registro por voz (opcional)
+
+Viene apagado (`disabled`): sin configurarlo, el endpoint responde 503 y el resto de la app
+funciona igual. Para habilitarlo, en `backend/.env`:
+
+```dotenv
+FINANZAS_STT_PROVIDER=openai
+FINANZAS_LLM_PROVIDER=openai
+FINANZAS_OPENAI_API_KEY=sk-...   # key de desarrollo con límite mensual; nunca commitear
+# FINANZAS_OTEL_ENDPOINT=http://localhost:6006/v1/traces   # trazas en Phoenix (opcional)
+```
+
+Variables, límites y validación manual:
+[specs/002-voice-entries/quickstart.md](specs/002-voice-entries/quickstart.md). Los tests
+nunca leen `.env` ni llaman a OpenAI.
+
 ## Operación y documentación
 
 - Backup / restauración de la base: `backend/scripts/backup.sh backup|restore ARCHIVO`
@@ -37,3 +59,4 @@ cd frontend && pnpm install && pnpm dev
 | # | Feature | Spec |
 |---|---|---|
 | 001 | Registro de transacciones y saldos por cuenta | [specs/001-account-transactions](specs/001-account-transactions/spec.md) |
+| 002 | Registro de movimientos por voz | [specs/002-voice-entries](specs/002-voice-entries/spec.md) |

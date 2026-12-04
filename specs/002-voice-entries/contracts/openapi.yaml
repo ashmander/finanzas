@@ -120,12 +120,17 @@ components:
       type: object
       required: [type, title, status]
       properties:
-        type: { type: string, format: uri-reference }
+        type:
+          type: string
+          format: uri-reference
+          description: >-
+            `/problems/{code}` (p. ej. `/problems/audio_unintelligible`) o `about:blank`. El
+            código del error va aquí: la respuesta no lleva un campo `code` aparte; los "code"
+            de las descripciones de este contrato se leen en `type`.
         title: { type: string }
         status: { type: integer }
         detail: { type: string }
         instance: { type: string }
-        code: { type: string }
         errors:
           type: array
           items:
