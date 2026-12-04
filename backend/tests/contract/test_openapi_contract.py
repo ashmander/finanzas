@@ -24,7 +24,7 @@ CONTRACT = Path(__file__).resolve().parents[3] / (
 )
 IMPLEMENTED_PATHS = (
     r"^/(health|auth/(register|login|logout)|me|currencies"
-    r"|accounts(/\{account_id\}(/(archive|unarchive))?)?"
+    r"|summary|accounts(/\{account_id\}(/(archive|unarchive|balance|transactions))?)?"
     r"|categories|transactions(/\{transaction_id\}(/void)?)?)$"
 )
 

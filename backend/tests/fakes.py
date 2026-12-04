@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Collection
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import TracebackType
 from uuid import UUID
 
 from finanzas.domain.accounts import Account, AccountStatus, LedgerTotals
 from finanzas.domain.categories import Category, CategoryKind
 from finanzas.domain.errors import AlreadyVoidedError
-from finanzas.domain.transactions import Transaction
+from finanzas.domain.transactions import LedgerPosition, Transaction
 from finanzas.domain.users import Session, User
 from finanzas.infrastructure.seed import system_category_rows
 
@@ -202,6 +202,47 @@ class InMemoryTransactions:
             for t in self.items.values()
             if t.reverses_id is not None and t.reverses_id in wanted
         }
+
+    def _account(self, user_id: UUID, account_id: UUID) -> list[Transaction]:
+        return sorted(
+            (t for t in self.items.values() if t.user_id == user_id and t.account_id == account_id),
+            key=lambda t: (t.transaction_date, t.recorded_at, t.id),
+        )
+
+    def balance_as_of(self, user_id: UUID, account_id: UUID, as_of: date) -> int:
+        return sum(
+            t.signed_amount.to_minor()
+            for t in self._account(user_id, account_id)
+            if t.transaction_date <= as_of
+        )
+
+    def ledger(
+        self,
+        user_id: UUID,
+        account_id: UUID,
+        *,
+        date_from: date | None,
+        date_to: date | None,
+        before: LedgerPosition | None,
+        limit: int,
+    ) -> list[tuple[Transaction, int]]:
+        running = 0
+        rows: list[tuple[Transaction, int]] = []
+        for t in self._account(user_id, account_id):
+            running += t.signed_amount.to_minor()
+            rows.append((t, running))
+        rows.reverse()
+        return [
+            (t, r)
+            for t, r in rows
+            if (date_from is None or t.transaction_date >= date_from)
+            and (date_to is None or t.transaction_date <= date_to)
+            and (before is None or _position_key(LedgerPosition.of(t)) < _position_key(before))
+        ][:limit]
+
+
+def _position_key(position: LedgerPosition) -> tuple[date, datetime, UUID]:
+    return (position.transaction_date, position.recorded_at, position.id)
 
 
 class FakeUnitOfWork:

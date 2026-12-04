@@ -1,17 +1,42 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { accountsQueryKey } from '../accounts/hooks'
 import {
   createCategory,
+  fetchBalanceAsOf,
   fetchCategories,
+  fetchLedger,
   recordTransaction,
   voidTransaction,
   type Category,
   type CategoryKind,
+  type LedgerFilter,
   type TransactionCreate,
 } from './api'
 
 export const categoriesQueryKey = ['categories'] as const
+export const ledgerQueryKey = ['ledger'] as const
+const balanceAsOfQueryKey = ['balance-as-of'] as const
+
+/** Everything derived from transactions; refreshed after any ledger change. */
+const DERIVED_KEYS = [accountsQueryKey, ['summary'], ledgerQueryKey, balanceAsOfQueryKey] as const
+
+export function useLedger(accountId: string, filter: LedgerFilter) {
+  return useInfiniteQuery({
+    queryKey: [...ledgerQueryKey, accountId, filter.from ?? null, filter.to ?? null],
+    queryFn: ({ pageParam }) => fetchLedger(accountId, filter, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+  })
+}
+
+export function useBalanceAsOf(accountId: string, asOf: string | null) {
+  return useQuery({
+    queryKey: [...balanceAsOfQueryKey, accountId, asOf],
+    queryFn: () => fetchBalanceAsOf(accountId, asOf ?? ''),
+    enabled: asOf !== null,
+  })
+}
 
 export function useCategories() {
   return useQuery({ queryKey: categoriesQueryKey, queryFn: fetchCategories, staleTime: 60_000 })
@@ -29,14 +54,15 @@ export function useCreateCategory() {
   })
 }
 
-/** Balances are derived from transactions: refresh accounts after any ledger change. */
+/** Balances are derived from transactions: refresh them after any ledger change. */
 function useLedgerMutation<TVariables, TResult>(
   mutationFn: (variables: TVariables) => Promise<TResult>,
 ) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: accountsQueryKey }),
+    onSuccess: () =>
+      Promise.all(DERIVED_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
   })
 }
 

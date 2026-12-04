@@ -11,6 +11,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
+from finanzas.application.balances import BalanceAsOf, LedgerEntry, LedgerPage, Summary
 from finanzas.domain.accounts import AccountType, AccountView
 from finanzas.domain.categories import Category, CategoryKind
 from finanzas.domain.money import Currency, Money
@@ -229,4 +230,60 @@ class TransactionOut(ApiModel):
             reverses_id=tx.reverses_id,
             voided_by_id=view.voided_by_id,
             is_voided=view.is_voided,
+        )
+
+
+# --- Balances and history (US3) ------------------------------------------------------------
+
+
+class SummaryOut(ApiModel):
+    accounts: list[AccountOut]
+    totals_by_currency: list[MoneyOut]
+
+    @classmethod
+    def from_summary(cls, summary: Summary) -> SummaryOut:
+        return cls(
+            accounts=[AccountOut.from_view(v) for v in summary.accounts],
+            totals_by_currency=[MoneyOut.from_money(m) for m in summary.totals_by_currency],
+        )
+
+
+class BalanceOut(ApiModel):
+    account_id: UUID
+    as_of: date
+    balance: MoneyOut
+
+    @classmethod
+    def from_balance(cls, balance: BalanceAsOf) -> BalanceOut:
+        return cls(
+            account_id=balance.account_id,
+            as_of=balance.as_of,
+            balance=MoneyOut.from_money(balance.balance),
+        )
+
+
+class LedgerEntryOut(TransactionOut):
+    running_balance: DecimalString
+
+    @classmethod
+    def from_entry(cls, entry: LedgerEntry) -> LedgerEntryOut:
+        return cls(
+            **TransactionOut.from_view(entry.view).model_dump(),
+            running_balance=str(entry.running_balance),
+        )
+
+
+class LedgerPageOut(ApiModel):
+    items: list[LedgerEntryOut]
+    next_cursor: str | None
+    closing_balance: MoneyOut = Field(
+        description="Saldo al final del período filtrado (`to` o hoy)"
+    )
+
+    @classmethod
+    def from_page(cls, page: LedgerPage) -> LedgerPageOut:
+        return cls(
+            items=[LedgerEntryOut.from_entry(e) for e in page.items],
+            next_cursor=page.next_cursor,
+            closing_balance=MoneyOut.from_money(page.closing_balance),
         )

@@ -1,4 +1,5 @@
 import { ApiError } from '../../api/client'
+import type { Transaction } from './api'
 
 export type TransactionField =
   'account_id' | 'kind' | 'amount' | 'transaction_date' | 'category_id' | 'description'
@@ -45,4 +46,8 @@ export function voidErrorMessage(error: unknown): string {
     }
   }
   return 'No se pudo anular el movimiento. Inténtalo de nuevo.'
+}
+
+export function transactionLabel(tx: Transaction): string {
+  return tx.description ?? tx.category?.name ?? 'Movimiento'
 }

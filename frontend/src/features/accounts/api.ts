@@ -11,6 +11,10 @@ export function fetchAccounts(status: AccountStatusFilter): Promise<Account[]> {
   return unwrap(api.GET('/api/v1/accounts', { params: { query: { status } } }))
 }
 
+export function fetchAccount(id: string): Promise<Account> {
+  return unwrap(api.GET('/api/v1/accounts/{account_id}', { params: { path: { account_id: id } } }))
+}
+
 export function fetchCurrencies(): Promise<Currency[]> {
   return unwrap(api.GET('/api/v1/currencies'))
 }

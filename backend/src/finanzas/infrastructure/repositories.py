@@ -7,12 +7,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from sqlalchemy import delete, exists, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
+from sqlalchemy.orm import aliased
 
 from finanzas.domain.accounts import Account, AccountStatus, AccountType, LedgerTotals
 from finanzas.domain.categories import Category, CategoryKind
@@ -23,7 +24,7 @@ from finanzas.domain.errors import (
     DuplicateCategoryError,
 )
 from finanzas.domain.money import Currency, Money
-from finanzas.domain.transactions import Transaction, TransactionKind
+from finanzas.domain.transactions import LedgerPosition, Transaction, TransactionKind
 from finanzas.domain.users import Session, User
 from finanzas.infrastructure.models import (
     AccountModel,
@@ -244,6 +245,62 @@ class SqlTransactionRepository:
             )
         )
         return {original: reversal for original, reversal in rows if original is not None}
+
+    def balance_as_of(self, user_id: UUID, account_id: UUID, as_of: date) -> int:
+        total = self._db.scalar(
+            select(func.coalesce(func.sum(TransactionModel.signed_amount_minor), 0)).where(
+                TransactionModel.user_id == user_id,
+                TransactionModel.account_id == account_id,
+                TransactionModel.transaction_date <= as_of,
+            )
+        )
+        return int(total or 0)
+
+    def ledger(
+        self,
+        user_id: UUID,
+        account_id: UUID,
+        *,
+        date_from: date | None,
+        date_to: date | None,
+        before: LedgerPosition | None,
+        limit: int,
+    ) -> list[tuple[Transaction, int]]:
+        t = TransactionModel
+        # Running sum over the whole account history (uses ix_transactions_account_ledger);
+        # filters apply afterwards so balances stay right for any page or period.
+        running = (
+            func.sum(t.signed_amount_minor)
+            .over(order_by=(t.transaction_date, t.recorded_at, t.id), rows=(None, 0))
+            .label("running")
+        )
+        ledger = (
+            select(t, running)
+            .where(t.user_id == user_id, t.account_id == account_id)
+            .subquery("ledger")
+        )
+        row = aliased(TransactionModel, ledger)
+        query = select(row, ledger.c.running).order_by(
+            row.transaction_date.desc(), row.recorded_at.desc(), row.id.desc()
+        )
+        if date_from is not None:
+            query = query.where(row.transaction_date >= date_from)
+        if date_to is not None:
+            query = query.where(row.transaction_date <= date_to)
+        if before is not None:
+            # Keyset: (date, recorded_at, id) < cursor, expanded for portability.
+            query = query.where(
+                (row.transaction_date < before.transaction_date)
+                | (
+                    (row.transaction_date == before.transaction_date)
+                    & (
+                        (row.recorded_at < before.recorded_at)
+                        | ((row.recorded_at == before.recorded_at) & (row.id < before.id))
+                    )
+                )
+            )
+        result = self._db.execute(query.limit(limit))
+        return [(_to_transaction(model), int(total)) for model, total in result]
 
 
 @contextmanager

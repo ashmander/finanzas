@@ -81,6 +81,16 @@ class NotVoidableError(BusinessRuleError):
     title = "This transaction cannot be voided"
 
 
+class InvalidCursorError(BusinessRuleError):
+    code = "invalid_cursor"
+    title = "Invalid pagination cursor"
+
+
+class InvalidDateRangeError(BusinessRuleError):
+    code = "invalid_date_range"
+    title = "Start date must not be after end date"
+
+
 class AccountArchivedError(BusinessRuleError):
     code = "account_archived"
     title = "Account is archived"

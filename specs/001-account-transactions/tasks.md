@@ -151,21 +151,21 @@ implementar.
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T065 [P] [US3] Tests unitarios de balances (saldo a fecha inclusivo, saldo corrido, saldo de cierre de período, totales agrupados por moneda, cuentas archivadas excluidas del resumen) en backend/tests/unit/application/test_balances.py
-- [ ] T066 [P] [US3] Test de propiedades SC-002: ≥10.000 transacciones aleatorias con reversos; saldo del sistema == suma manual exacta (marker `property`) en backend/tests/property/test_balance_properties.py
-- [ ] T067 [P] [US3] Tests de integración API `/summary`, `/accounts/{id}/balance`, `/accounts/{id}/transactions` (orden por `transaction_date` no por registro, filtros `from`/`to`, paginación por cursor estable, `limit` máx. 200, datos de otro usuario nunca incluidos) en backend/tests/integration/api/test_balances_api.py
-- [ ] T068 [P] [US3] Test de rendimiento SC-003: 5.000 transacciones, resumen e historial < 1 s (marker `perf`) en backend/tests/perf/test_balances_perf.py
-- [ ] T069 [P] [US3] Tests de componentes Summary y AccountHistory (totales por moneda, negativos resaltados, filtro de fechas, carga por cursor, anuladas/reversos diferenciados, selector "saldo al día") en frontend/tests/unit/summary.test.tsx y frontend/tests/unit/history.test.tsx
-- [ ] T070 [P] [US3] Escribir E2E de quickstart escenarios 7 y 8 (en rojo hasta terminar la UI) en frontend/tests/e2e/balances.spec.ts
+- [X] T065 [P] [US3] Tests unitarios de balances (saldo a fecha inclusivo, saldo corrido, saldo de cierre de período, totales agrupados por moneda, cuentas archivadas excluidas del resumen) en backend/tests/unit/application/test_balances.py
+- [X] T066 [P] [US3] Test de propiedades SC-002: ≥10.000 transacciones aleatorias con reversos; saldo del sistema == suma manual exacta (marker `property`) en backend/tests/property/test_balance_properties.py
+- [X] T067 [P] [US3] Tests de integración API `/summary`, `/accounts/{id}/balance`, `/accounts/{id}/transactions` (orden por `transaction_date` no por registro, filtros `from`/`to`, paginación por cursor estable, `limit` máx. 200, datos de otro usuario nunca incluidos) en backend/tests/integration/api/test_balances_api.py
+- [X] T068 [P] [US3] Test de rendimiento SC-003: 5.000 transacciones, resumen e historial < 1 s (marker `perf`) en backend/tests/perf/test_balances_perf.py
+- [X] T069 [P] [US3] Tests de componentes Summary y AccountHistory (totales por moneda, negativos resaltados, filtro de fechas, carga por cursor, anuladas/reversos diferenciados, selector "saldo al día") en frontend/tests/unit/summary.test.tsx y frontend/tests/unit/history.test.tsx
+- [X] T070 [P] [US3] Escribir E2E de quickstart escenarios 7 y 8 (en rojo hasta terminar la UI) en frontend/tests/e2e/balances.spec.ts
 
 ### Implementation for User Story 3
 
-- [ ] T071 [US3] Implementar consultas: ledger con `SUM() OVER` por `(transaction_date, recorded_at, id)`, keyset cursor base64, saldo a fecha y totales por moneda, todas filtradas por `user_id` (data-model.md › Account.user_id, Transaction.user_id) en backend/src/finanzas/infrastructure/repositories.py
-- [ ] T072 [US3] Implementar casos de uso get_summary, get_balance_as_of, get_ledger en backend/src/finanzas/application/balances.py
-- [ ] T073 [US3] Agregar schemas Summary, LedgerEntry, BalanceResponse en backend/src/finanzas/api/schemas.py
-- [ ] T074 [US3] Implementar `/summary` en backend/src/finanzas/api/routes/summary.py y `/accounts/{id}/balance`, `/accounts/{id}/transactions` en backend/src/finanzas/api/routes/accounts.py
-- [ ] T075 [P] [US3] Implementar página resumen (tarjeta por cuenta, saldo negativo resaltado, totales por moneda) como página de inicio en frontend/src/features/summary/
-- [ ] T076 [P] [US3] Implementar historial de cuenta (filtro de fechas, scroll infinito por cursor, saldo corrido, anuladas/reversos diferenciados, saldo de cierre, selector "saldo al día X" vía `/accounts/{id}/balance`) en frontend/src/features/transactions/AccountHistory.tsx
+- [X] T071 [US3] Implementar consultas: ledger con `SUM() OVER` por `(transaction_date, recorded_at, id)`, keyset cursor base64, saldo a fecha y totales por moneda, todas filtradas por `user_id` (data-model.md › Account.user_id, Transaction.user_id) en backend/src/finanzas/infrastructure/repositories.py
+- [X] T072 [US3] Implementar casos de uso get_summary, get_balance_as_of, get_ledger en backend/src/finanzas/application/balances.py
+- [X] T073 [US3] Agregar schemas Summary, LedgerEntry, BalanceResponse en backend/src/finanzas/api/schemas.py
+- [X] T074 [US3] Implementar `/summary` en backend/src/finanzas/api/routes/summary.py y `/accounts/{id}/balance`, `/accounts/{id}/transactions` en backend/src/finanzas/api/routes/accounts.py
+- [X] T075 [P] [US3] Implementar página resumen (tarjeta por cuenta, saldo negativo resaltado, totales por moneda) como página de inicio en frontend/src/features/summary/
+- [X] T076 [P] [US3] Implementar historial de cuenta (filtro de fechas, scroll infinito por cursor, saldo corrido, anuladas/reversos diferenciados, saldo de cierre, selector "saldo al día X" vía `/accounts/{id}/balance`) en frontend/src/features/transactions/AccountHistory.tsx
 
 **Checkpoint**: US1–US3 funcionales; T067, T069, T070 en verde
 

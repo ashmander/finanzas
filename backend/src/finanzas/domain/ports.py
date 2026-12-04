@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Collection
-from datetime import datetime
+from datetime import date, datetime
 from types import TracebackType
 from typing import Protocol, Self
 from uuid import UUID
 
 from finanzas.domain.accounts import Account, AccountStatus, LedgerTotals
 from finanzas.domain.categories import Category, CategoryKind
-from finanzas.domain.transactions import Transaction
+from finanzas.domain.transactions import LedgerPosition, Transaction
 from finanzas.domain.users import Session, User
 
 
@@ -103,6 +103,27 @@ class TransactionRepository(Protocol):
 
     def voided_by(self, transaction_ids: Collection[UUID]) -> dict[UUID, UUID]:
         """Map original id → id of the reversal that voided it, for the given ids."""
+        ...
+
+    def balance_as_of(self, user_id: UUID, account_id: UUID, as_of: date) -> int:
+        """Σ signed amounts (minor units) of the account with transaction_date ≤ as_of."""
+        ...
+
+    def ledger(
+        self,
+        user_id: UUID,
+        account_id: UUID,
+        *,
+        date_from: date | None,
+        date_to: date | None,
+        before: LedgerPosition | None,
+        limit: int,
+    ) -> list[tuple[Transaction, int]]:
+        """Newest first, with the running Σ signed amounts (minor units) after each one.
+
+        The running sum covers the whole account history, so it is right even when the page
+        is filtered by date or starts after a cursor (`before`, exclusive).
+        """
         ...
 
 

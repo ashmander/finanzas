@@ -172,3 +172,20 @@ class TransactionView:
     @property
     def is_voided(self) -> bool:
         return self.voided_by_id is not None
+
+
+@dataclass(frozen=True, slots=True)
+class LedgerPosition:
+    """Position of a transaction in an account's ledger order (keyset pagination key).
+
+    Ledger order is (transaction_date, recorded_at, id): by transaction date, not by
+    recording date (US3-AS3); ties broken deterministically.
+    """
+
+    transaction_date: date
+    recorded_at: datetime
+    id: UUID
+
+    @classmethod
+    def of(cls, transaction: Transaction) -> LedgerPosition:
+        return cls(transaction.transaction_date, transaction.recorded_at, transaction.id)

@@ -9,3 +9,10 @@ describe('todayIn', () => {
     expect(todayIn('Asia/Tokyo', now)).toBe('2026-12-03')
   })
 })
+
+describe('formatDate', () => {
+  it('formats a calendar date without shifting it across timezones', async () => {
+    const { formatDate } = await import('../../src/lib/dates')
+    expect(formatDate('2026-11-01')).toMatch(/^0?1 .*nov.* 2026$/)
+  })
+})

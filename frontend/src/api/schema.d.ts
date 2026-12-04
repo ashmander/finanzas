@@ -176,6 +176,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{account_id}/balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saldo a una fecha (FR-014) */
+        get: operations["get_balance_api_v1_accounts__account_id__balance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{account_id}/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Historial de la cuenta con saldo corrido (FR-013) */
+        get: operations["get_ledger_api_v1_accounts__account_id__transactions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/categories": {
         parameters: {
             query?: never;
@@ -239,6 +273,23 @@ export interface paths {
         put?: never;
         /** Anular ingreso/gasto creando un reverso (FR-008) */
         post: operations["void_transaction_api_v1_transactions__transaction_id__void_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saldos de cuentas activas y totales por moneda (FR-012) */
+        get: operations["get_summary_api_v1_summary_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -320,6 +371,20 @@ export interface components {
             /** Currency */
             currency?: string | null;
         };
+        /** BalanceOut */
+        BalanceOut: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            balance: components["schemas"]["MoneyOut"];
+        };
         /** CategoryCreate */
         CategoryCreate: {
             /** Name */
@@ -377,6 +442,83 @@ export interface components {
              */
             status: string;
         };
+        /** LedgerEntryOut */
+        LedgerEntryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            kind: components["schemas"]["TransactionKind"];
+            /**
+             * Amount
+             * @example 25500.00
+             */
+            amount: string;
+            /**
+             * Signed Amount
+             * @example 25500.00
+             */
+            signed_amount: string;
+            /**
+             * Currency
+             * @example COP
+             */
+            currency: string;
+            /**
+             * Transaction Date
+             * Format: date
+             */
+            transaction_date: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Description */
+            description: string | null;
+            category: components["schemas"]["CategoryOut"] | null;
+            /** Transfer Id */
+            transfer_id: string | null;
+            /** Reverses Id */
+            reverses_id: string | null;
+            /** Voided By Id */
+            voided_by_id: string | null;
+            /** Is Voided */
+            is_voided: boolean;
+            /**
+             * Running Balance
+             * @example 25500.00
+             */
+            running_balance: string;
+        };
+        /** LedgerPageOut */
+        LedgerPageOut: {
+            /** Items */
+            items: components["schemas"]["LedgerEntryOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** @description Saldo al final del período filtrado (`to` o hoy) */
+            closing_balance: components["schemas"]["MoneyOut"];
+        };
+        /** MoneyOut */
+        MoneyOut: {
+            /**
+             * Amount
+             * @example 25500.00
+             */
+            amount: string;
+            /**
+             * Currency
+             * @example COP
+             */
+            currency: string;
+        };
         /** Problem */
         Problem: {
             /** Type */
@@ -419,6 +561,13 @@ export interface components {
             user: components["schemas"]["UserOut"];
             /** Csrf Token */
             csrf_token: string;
+        };
+        /** SummaryOut */
+        SummaryOut: {
+            /** Accounts */
+            accounts: components["schemas"]["AccountOut"][];
+            /** Totals By Currency */
+            totals_by_currency: components["schemas"]["MoneyOut"][];
         };
         /** TransactionCreate */
         TransactionCreate: {
@@ -1109,6 +1258,118 @@ export interface operations {
             };
         };
     };
+    get_balance_api_v1_accounts__account_id__balance_get: {
+        parameters: {
+            query?: {
+                /** @description Inclusivo. Default = hoy. */
+                as_of?: string | null;
+            };
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BalanceOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_ledger_api_v1_accounts__account_id__transactions_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerPageOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_categories_api_v1_categories_get: {
         parameters: {
             query?: {
@@ -1393,6 +1654,36 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_summary_api_v1_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

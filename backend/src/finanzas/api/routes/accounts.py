@@ -1,11 +1,20 @@
+from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
 
 from finanzas.api.deps import ClockDep, CurrentUserDep, UowDep
-from finanzas.api.schemas import AccountCreate, AccountOut, AccountUpdate, Problem
+from finanzas.api.schemas import (
+    AccountCreate,
+    AccountOut,
+    AccountUpdate,
+    BalanceOut,
+    LedgerPageOut,
+    Problem,
+)
 from finanzas.application.accounts import AccountService
+from finanzas.application.balances import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, BalanceService
 
 router = APIRouter(tags=["accounts"])
 
@@ -17,6 +26,13 @@ def get_account_service(uow: UowDep, clock: ClockDep) -> AccountService:
 
 
 AccountServiceDep = Annotated[AccountService, Depends(get_account_service)]
+
+
+def get_balance_service(uow: UowDep, clock: ClockDep) -> BalanceService:
+    return BalanceService(uow=uow, clock=clock)
+
+
+BalanceServiceDep = Annotated[BalanceService, Depends(get_balance_service)]
 
 
 @router.get("/accounts", summary="Listar cuentas", responses={401: _problem, 422: _problem})
@@ -90,3 +106,37 @@ def unarchive_account(
     account_id: UUID, user: CurrentUserDep, accounts: AccountServiceDep
 ) -> AccountOut:
     return AccountOut.from_view(accounts.unarchive(user.id, account_id))
+
+
+@router.get(
+    "/accounts/{account_id}/balance",
+    summary="Saldo a una fecha (FR-014)",
+    responses={401: _problem, 404: _problem, 422: _problem},
+)
+def get_balance(
+    account_id: UUID,
+    user: CurrentUserDep,
+    balances: BalanceServiceDep,
+    as_of: Annotated[date | None, Query(description="Inclusivo. Default = hoy.")] = None,
+) -> BalanceOut:
+    return BalanceOut.from_balance(balances.balance_as_of(user, account_id, as_of))
+
+
+@router.get(
+    "/accounts/{account_id}/transactions",
+    summary="Historial de la cuenta con saldo corrido (FR-013)",
+    responses={401: _problem, 404: _problem, 422: _problem},
+)
+def get_ledger(
+    account_id: UUID,
+    user: CurrentUserDep,
+    balances: BalanceServiceDep,
+    date_from: Annotated[date | None, Query(alias="from")] = None,
+    date_to: Annotated[date | None, Query(alias="to")] = None,
+    cursor: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+) -> LedgerPageOut:
+    page = balances.ledger(
+        user, account_id, date_from=date_from, date_to=date_to, cursor=cursor, limit=limit
+    )
+    return LedgerPageOut.from_page(page)

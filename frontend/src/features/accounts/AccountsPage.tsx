@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 
 import { ApiError } from '../../api/client'
 import { Button } from '../../components/Button'
@@ -95,9 +96,13 @@ export function AccountsPage() {
               className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
             >
               <div className="flex flex-col">
-                <span id={`account-${account.id}-name`} className="font-medium text-slate-900">
+                <Link
+                  id={`account-${account.id}-name`}
+                  to={`/accounts/${account.id}`}
+                  className="font-medium text-slate-900 hover:text-emerald-700 hover:underline"
+                >
                   {account.name}
-                </span>
+                </Link>
                 <span className="text-xs text-slate-500">
                   <span>{ACCOUNT_TYPE_LABELS[account.type]}</span> · <span>{account.currency}</span>
                 </span>
