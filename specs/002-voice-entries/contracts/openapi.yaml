@@ -48,6 +48,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VoiceDraftResult' }
+        '400':
+          description: Cuerpo multipart mal formado (no se puede leer el formulario)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '409':
