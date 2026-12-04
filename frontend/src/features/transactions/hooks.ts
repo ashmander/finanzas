@@ -55,7 +55,7 @@ export function useCreateCategory() {
 }
 
 /** Balances are derived from transactions: refresh them after any ledger change. */
-function useLedgerMutation<TVariables, TResult>(
+export function useLedgerMutation<TVariables, TResult>(
   mutationFn: (variables: TVariables) => Promise<TResult>,
 ) {
   const queryClient = useQueryClient()

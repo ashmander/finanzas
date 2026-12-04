@@ -53,7 +53,7 @@ test('resumen por moneda e historial filtrado por mes', async ({ page }, testInf
   await page.getByRole('button', { name: 'Guardar' }).click()
   await expect(page.getByRole('list', { name: 'Registrados ahora' }).getByText('Hoy')).toBeVisible()
 
-  await page.getByRole('link', { name: 'Resumen' }).click()
+  await page.getByRole('navigation').getByRole('link', { name: 'Resumen' }).click()
   const accounts = page.getByRole('list', { name: 'Cuentas activas' })
   await expect(accounts.getByRole('listitem')).toHaveCount(3)
   const totals = page.getByRole('list', { name: 'Totales por moneda' })

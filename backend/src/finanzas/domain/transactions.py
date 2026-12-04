@@ -18,10 +18,12 @@ from finanzas.domain.errors import (
     AccountArchivedError,
     AlreadyVoidedError,
     CategoryKindMismatchError,
+    CurrencyMismatchError,
     FutureDateError,
     InvalidAmountError,
     InvalidTransactionError,
     NotVoidableError,
+    SameAccountTransferError,
 )
 from finanzas.domain.money import Currency, Money
 
@@ -40,9 +42,9 @@ _RECORDABLE = (TransactionKind.INCOME, TransactionKind.EXPENSE)
 _CREDITS = (TransactionKind.INCOME, TransactionKind.TRANSFER_IN)
 
 
-def _ensure_active(account: Account) -> None:
+def _ensure_active(account: Account, field: str = "account_id") -> None:
     if not account.is_active:
-        raise AccountArchivedError(field="account_id")
+        raise AccountArchivedError(field=field)
 
 
 def _normalize_description(description: str | None) -> str | None:
@@ -145,6 +147,10 @@ class Transaction:
         if already_voided:
             raise AlreadyVoidedError
         _ensure_active(account)
+        return self._reversal(id=id, recorded_at=recorded_at)
+
+    def _reversal(self, *, id: UUID, recorded_at: datetime) -> Transaction:
+        """Opposite entry on the same account and date; keeps the transfer link if any."""
         return Transaction(
             id=id,
             user_id=self.user_id,
@@ -156,9 +162,112 @@ class Transaction:
             recorded_at=recorded_at,
             description=self.description,
             category_id=None,
-            transfer_id=None,
+            transfer_id=self.transfer_id,
             reverses_id=self.id,
         )
+
+
+@dataclass(frozen=True, slots=True)
+class Transfer:
+    """Money moved between two own accounts of the same currency (FR-010).
+
+    Persisted with two legs (`transfer_out` on the source, `transfer_in` on the destination)
+    written in the same database transaction (research.md R4). Not an income nor an expense.
+    """
+
+    id: UUID
+    user_id: UUID
+    from_account_id: UUID
+    to_account_id: UUID
+    amount: Money
+    transaction_date: date
+    description: str | None
+    recorded_at: datetime
+
+    @classmethod
+    def create(
+        cls,
+        *,
+        id: UUID,
+        source: Account,
+        destination: Account,
+        amount: str | Decimal,
+        transaction_date: date | None,
+        today: date,
+        description: str | None,
+        recorded_at: datetime,
+    ) -> Transfer:
+        if source.id == destination.id:
+            raise SameAccountTransferError(field="to_account_id")
+        _ensure_active(source, "from_account_id")
+        _ensure_active(destination, "to_account_id")
+        if source.currency != destination.currency:
+            raise CurrencyMismatchError(
+                "Transfers between different currencies are not supported",
+                field="to_account_id",
+            )
+        money = positive_amount(amount, source)
+        tx_date = transaction_date or today
+        ensure_not_future(tx_date, today)
+        return cls(
+            id=id,
+            user_id=source.user_id,
+            from_account_id=source.id,
+            to_account_id=destination.id,
+            amount=money,
+            transaction_date=tx_date,
+            description=_normalize_description(description),
+            recorded_at=recorded_at,
+        )
+
+    def legs(self, *, out_id: UUID, in_id: UUID) -> tuple[Transaction, Transaction]:
+        """The `transfer_out` and `transfer_in` transactions of this transfer."""
+
+        def leg(id: UUID, account_id: UUID, kind: TransactionKind, signed: Money) -> Transaction:
+            return Transaction(
+                id=id,
+                user_id=self.user_id,
+                account_id=account_id,
+                kind=kind,
+                amount=self.amount,
+                signed_amount=signed,
+                transaction_date=self.transaction_date,
+                recorded_at=self.recorded_at,
+                description=self.description,
+                category_id=None,
+                transfer_id=self.id,
+                reverses_id=None,
+            )
+
+        return (
+            leg(out_id, self.from_account_id, TransactionKind.TRANSFER_OUT, -self.amount),
+            leg(in_id, self.to_account_id, TransactionKind.TRANSFER_IN, self.amount),
+        )
+
+    def reverse_legs(
+        self,
+        legs: list[Transaction],
+        *,
+        accounts: dict[UUID, Account],
+        already_voided: bool,
+        new_ids: tuple[UUID, UUID],
+        recorded_at: datetime,
+    ) -> list[Transaction]:
+        """Void the whole transfer: one reversal per leg, written atomically."""
+        if already_voided:
+            raise AlreadyVoidedError
+        _ensure_active(accounts[self.from_account_id], "from_account_id")
+        _ensure_active(accounts[self.to_account_id], "to_account_id")
+        return [
+            leg._reversal(id=new_id, recorded_at=recorded_at)
+            for leg, new_id in zip(legs, new_ids, strict=True)
+        ]
+
+
+@dataclass(frozen=True, slots=True)
+class TransferView:
+    transfer: Transfer
+    is_voided: bool
 
 
 @dataclass(frozen=True, slots=True)

@@ -48,6 +48,11 @@ export function voidErrorMessage(error: unknown): string {
   return 'No se pudo anular el movimiento. Inténtalo de nuevo.'
 }
 
+const DEFAULT_LABELS: Partial<Record<Transaction['kind'], string>> = {
+  transfer_in: 'Transferencia recibida',
+  transfer_out: 'Transferencia enviada',
+}
+
 export function transactionLabel(tx: Transaction): string {
-  return tx.description ?? tx.category?.name ?? 'Movimiento'
+  return tx.description ?? tx.category?.name ?? DEFAULT_LABELS[tx.kind] ?? 'Movimiento'
 }

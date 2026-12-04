@@ -10,7 +10,7 @@ from uuid import UUID
 
 from finanzas.domain.accounts import Account, AccountStatus, LedgerTotals
 from finanzas.domain.categories import Category, CategoryKind
-from finanzas.domain.transactions import LedgerPosition, Transaction
+from finanzas.domain.transactions import LedgerPosition, Transaction, Transfer
 from finanzas.domain.users import Session, User
 
 
@@ -127,6 +127,16 @@ class TransactionRepository(Protocol):
         ...
 
 
+class TransferRepository(Protocol):
+    def add(self, transfer: Transfer) -> None: ...
+
+    def get(self, user_id: UUID, transfer_id: UUID) -> Transfer | None: ...
+
+    def legs(self, user_id: UUID, transfer_id: UUID) -> list[Transaction]:
+        """The transfer_out and transfer_in legs (not their reversals), out first."""
+        ...
+
+
 class UnitOfWork(Protocol):
     @property
     def users(self) -> UserRepository: ...
@@ -139,6 +149,9 @@ class UnitOfWork(Protocol):
 
     @property
     def transactions(self) -> TransactionRepository: ...
+
+    @property
+    def transfers(self) -> TransferRepository: ...
 
     @property
     def sessions(self) -> SessionRepository: ...

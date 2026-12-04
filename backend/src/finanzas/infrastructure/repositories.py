@@ -24,13 +24,19 @@ from finanzas.domain.errors import (
     DuplicateCategoryError,
 )
 from finanzas.domain.money import Currency, Money
-from finanzas.domain.transactions import LedgerPosition, Transaction, TransactionKind
+from finanzas.domain.transactions import (
+    LedgerPosition,
+    Transaction,
+    TransactionKind,
+    Transfer,
+)
 from finanzas.domain.users import Session, User
 from finanzas.infrastructure.models import (
     AccountModel,
     CategoryModel,
     SessionModel,
     TransactionModel,
+    TransferModel,
     UserModel,
 )
 
@@ -301,6 +307,59 @@ class SqlTransactionRepository:
             )
         result = self._db.execute(query.limit(limit))
         return [(_to_transaction(model), int(total)) for model, total in result]
+
+
+class SqlTransferRepository:
+    def __init__(self, db: DbSession) -> None:
+        self._db = db
+
+    def add(self, transfer: Transfer) -> None:
+        self._db.add(
+            TransferModel(
+                id=transfer.id,
+                user_id=transfer.user_id,
+                from_account_id=transfer.from_account_id,
+                to_account_id=transfer.to_account_id,
+                amount_minor=transfer.amount.to_minor(),
+                transaction_date=transfer.transaction_date,
+                description=transfer.description,
+                recorded_at=transfer.recorded_at,
+            )
+        )
+        self._db.flush()
+
+    def get(self, user_id: UUID, transfer_id: UUID) -> Transfer | None:
+        row = self._db.scalars(
+            select(TransferModel).where(
+                TransferModel.id == transfer_id, TransferModel.user_id == user_id
+            )
+        ).one_or_none()
+        if row is None:
+            return None
+        currency = Currency.of(self._db.get_one(AccountModel, row.from_account_id).currency)
+        return Transfer(
+            id=row.id,
+            user_id=row.user_id,
+            from_account_id=row.from_account_id,
+            to_account_id=row.to_account_id,
+            amount=Money.from_minor(row.amount_minor, currency),
+            transaction_date=row.transaction_date,
+            description=row.description,
+            recorded_at=row.recorded_at,
+        )
+
+    def legs(self, user_id: UUID, transfer_id: UUID) -> list[Transaction]:
+        rows = self._db.scalars(
+            select(TransactionModel).where(
+                TransactionModel.user_id == user_id,
+                TransactionModel.transfer_id == transfer_id,
+                TransactionModel.kind.in_(
+                    [TransactionKind.TRANSFER_OUT.value, TransactionKind.TRANSFER_IN.value]
+                ),
+            )
+        )
+        legs = [_to_transaction(row) for row in rows]
+        return sorted(legs, key=lambda t: t.kind is TransactionKind.TRANSFER_IN)
 
 
 @contextmanager

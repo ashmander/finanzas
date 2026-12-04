@@ -11,7 +11,7 @@ from uuid import UUID
 from finanzas.domain.accounts import Account, AccountStatus, LedgerTotals
 from finanzas.domain.categories import Category, CategoryKind
 from finanzas.domain.errors import AlreadyVoidedError
-from finanzas.domain.transactions import LedgerPosition, Transaction
+from finanzas.domain.transactions import LedgerPosition, Transaction, TransactionKind, Transfer
 from finanzas.domain.users import Session, User
 from finanzas.infrastructure.seed import system_category_rows
 
@@ -241,6 +241,31 @@ class InMemoryTransactions:
         ][:limit]
 
 
+@dataclass
+class InMemoryTransfers:
+    transactions: InMemoryTransactions
+    items: dict[UUID, Transfer] = field(default_factory=dict)
+
+    def add(self, transfer: Transfer) -> None:
+        self.items[transfer.id] = transfer
+
+    def get(self, user_id: UUID, transfer_id: UUID) -> Transfer | None:
+        transfer = self.items.get(transfer_id)
+        return transfer if transfer and transfer.user_id == user_id else None
+
+    def legs(self, user_id: UUID, transfer_id: UUID) -> list[Transaction]:
+        return sorted(
+            (
+                t
+                for t in self.transactions.items.values()
+                if t.user_id == user_id
+                and t.transfer_id == transfer_id
+                and t.kind is not TransactionKind.REVERSAL
+            ),
+            key=lambda t: t.kind is TransactionKind.TRANSFER_IN,
+        )
+
+
 def _position_key(position: LedgerPosition) -> tuple[date, datetime, UUID]:
     return (position.transaction_date, position.recorded_at, position.id)
 
@@ -252,6 +277,7 @@ class FakeUnitOfWork:
         self.categories = InMemoryCategories()
         self.transactions = InMemoryTransactions()
         self.accounts = InMemoryAccounts(transactions=self.transactions)
+        self.transfers = InMemoryTransfers(transactions=self.transactions)
         self.commits = 0
 
     def __enter__(self) -> FakeUnitOfWork:

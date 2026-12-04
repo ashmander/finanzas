@@ -179,18 +179,18 @@ implementar.
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T077 [P] [US4] Tests unitarios de transferencias (misma cuenta, monedas distintas, cuenta archivada, anular revierte ambas patas, doble anulación) en backend/tests/unit/application/test_transfers.py
-- [ ] T078 [P] [US4] Tests de integración API `/transfers` y `/transfers/{id}/void` (atomicidad: fallo en segunda pata no persiste nada; aparece en ambos historiales; totales por moneda sin cambio; cuenta de otro usuario → 404) en backend/tests/integration/api/test_transfers_api.py
-- [ ] T079 [P] [US4] Tests de componentes de TransferForm (destino filtrado por misma moneda, misma cuenta no seleccionable, anulación con confirmación) en frontend/tests/unit/transfers.test.tsx
-- [ ] T080 [P] [US4] Escribir E2E de quickstart escenarios 9 y 10 (en rojo hasta terminar la UI) en frontend/tests/e2e/transfers.spec.ts
+- [X] T077 [P] [US4] Tests unitarios de transferencias (misma cuenta, monedas distintas, cuenta archivada, anular revierte ambas patas, doble anulación) en backend/tests/unit/application/test_transfers.py
+- [X] T078 [P] [US4] Tests de integración API `/transfers` y `/transfers/{id}/void` (atomicidad: fallo en segunda pata no persiste nada; aparece en ambos historiales; totales por moneda sin cambio; cuenta de otro usuario → 404) en backend/tests/integration/api/test_transfers_api.py
+- [X] T079 [P] [US4] Tests de componentes de TransferForm (destino filtrado por misma moneda, misma cuenta no seleccionable, anulación con confirmación) en frontend/tests/unit/transfers.test.tsx
+- [X] T080 [P] [US4] Escribir E2E de quickstart escenarios 9 y 10 (en rojo hasta terminar la UI) en frontend/tests/e2e/transfers.spec.ts
 
 ### Implementation for User Story 4
 
-- [ ] T081 [US4] Implementar Transfer y generación de patas según data-model.md › Transfer.user_id, Transfer.from_account_id, Transfer.to_account_id, Transfer.amount_minor, Transfer.transaction_date, Transfer.description, Transaction.transfer_id en backend/src/finanzas/domain/transactions.py
-- [ ] T082 [US4] Implementar TransferRepository; toda consulta filtra por el `user_id` del usuario actual (data-model.md › Transfer.user_id) y un recurso ajeno devuelve 404 en backend/src/finanzas/infrastructure/repositories.py
-- [ ] T083 [US4] Implementar casos de uso create_transfer y void_transfer en una sola unidad de trabajo en backend/src/finanzas/application/transfers.py
-- [ ] T084 [US4] Agregar schemas TransferCreate, Transfer en backend/src/finanzas/api/schemas.py y rutas en backend/src/finanzas/api/routes/transfers.py; registrarlas en backend/src/finanzas/main.py
-- [ ] T085 [US4] Implementar formulario de transferencia y anulación hasta pasar T079 y T080 en frontend/src/features/transfers/
+- [X] T081 [US4] Implementar Transfer y generación de patas según data-model.md › Transfer.user_id, Transfer.from_account_id, Transfer.to_account_id, Transfer.amount_minor, Transfer.transaction_date, Transfer.description, Transaction.transfer_id en backend/src/finanzas/domain/transactions.py
+- [X] T082 [US4] Implementar TransferRepository; toda consulta filtra por el `user_id` del usuario actual (data-model.md › Transfer.user_id) y un recurso ajeno devuelve 404 en backend/src/finanzas/infrastructure/repositories.py
+- [X] T083 [US4] Implementar casos de uso create_transfer y void_transfer en una sola unidad de trabajo en backend/src/finanzas/application/transfers.py
+- [X] T084 [US4] Agregar schemas TransferCreate, Transfer en backend/src/finanzas/api/schemas.py y rutas en backend/src/finanzas/api/routes/transfers.py; registrarlas en backend/src/finanzas/main.py
+- [X] T085 [US4] Implementar formulario de transferencia y anulación hasta pasar T079 y T080 en frontend/src/features/transfers/
 
 **Checkpoint**: todas las historias funcionales; T078–T080 en verde
 

@@ -2,7 +2,7 @@
 
 Schemathesis generates requests from specs/001-account-transactions/contracts/openapi.yaml
 and validates status codes, content types and response bodies against it. Only operations
-already implemented are included; extend IMPLEMENTED_PATHS as each user story lands.
+already implemented are included; every operation of the contract is now included.
 """
 
 from __future__ import annotations
@@ -25,7 +25,8 @@ CONTRACT = Path(__file__).resolve().parents[3] / (
 IMPLEMENTED_PATHS = (
     r"^/(health|auth/(register|login|logout)|me|currencies"
     r"|summary|accounts(/\{account_id\}(/(archive|unarchive|balance|transactions))?)?"
-    r"|categories|transactions(/\{transaction_id\}(/void)?)?)$"
+    r"|categories|transactions(/\{transaction_id\}(/void)?)?"
+    r"|transfers(/\{transfer_id\}/void)?)$"
 )
 
 

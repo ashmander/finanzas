@@ -18,6 +18,7 @@ from finanzas.api.routes import (
     health,
     summary,
     transactions,
+    transfers,
 )
 from finanzas.config import Settings
 from finanzas.domain.ports import Clock
@@ -82,6 +83,7 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
         categories.router,
         transactions.router,
         summary.router,
+        transfers.router,
     ):
         app.include_router(router, prefix=API_PREFIX)
 

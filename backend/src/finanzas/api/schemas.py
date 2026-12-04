@@ -15,7 +15,7 @@ from finanzas.application.balances import BalanceAsOf, LedgerEntry, LedgerPage, 
 from finanzas.domain.accounts import AccountType, AccountView
 from finanzas.domain.categories import Category, CategoryKind
 from finanzas.domain.money import Currency, Money
-from finanzas.domain.transactions import TransactionKind, TransactionView
+from finanzas.domain.transactions import TransactionKind, TransactionView, TransferView
 from finanzas.domain.users import User
 
 CurrencyCode = Annotated[str, Field(pattern=r"^[A-Z]{3}$", examples=["COP"])]
@@ -286,4 +286,50 @@ class LedgerPageOut(ApiModel):
             items=[LedgerEntryOut.from_entry(e) for e in page.items],
             next_cursor=page.next_cursor,
             closing_balance=MoneyOut.from_money(page.closing_balance),
+        )
+
+
+# --- Transfers (US4) -----------------------------------------------------------------------
+
+
+class TransferCreate(ApiModel):
+    from_account_id: UUID
+    to_account_id: UUID
+    amount: PositiveDecimalString
+    transaction_date: date | None = None
+    description: Annotated[str, Field(max_length=200)] | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _no_nulls(cls, data: Any) -> Any:
+        # The contract allows omitting these fields, not sending null.
+        if isinstance(data, dict):
+            for field in ("transaction_date", "description"):
+                if field in data and data[field] is None:
+                    raise ValueError(f"{field} cannot be null")
+        return data
+
+
+class TransferOut(ApiModel):
+    id: UUID
+    from_account_id: UUID
+    to_account_id: UUID
+    amount: DecimalString
+    currency: CurrencyCode
+    transaction_date: date
+    description: str | None
+    is_voided: bool
+
+    @classmethod
+    def from_view(cls, view: TransferView) -> TransferOut:
+        transfer = view.transfer
+        return cls(
+            id=transfer.id,
+            from_account_id=transfer.from_account_id,
+            to_account_id=transfer.to_account_id,
+            amount=str(transfer.amount),
+            currency=transfer.amount.currency.code,
+            transaction_date=transfer.transaction_date,
+            description=transfer.description,
+            is_voided=view.is_voided,
         )
