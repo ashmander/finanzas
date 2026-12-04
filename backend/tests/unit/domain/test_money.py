@@ -101,9 +101,11 @@ class TestMoneyArithmetic:
         with pytest.raises(CurrencyMismatchError):
             _ = a + b if op == "add" else a - b
 
-    def test_result_out_of_range_is_rejected(self) -> None:
-        with pytest.raises(AmountOutOfRangeError):
-            _ = Money.of("999999999999.99", COP) + Money.of("0.01", COP)
+    def test_derived_sums_may_exceed_the_input_limit(self) -> None:
+        # The limit validates entered amounts (Money.of); balances and totals are exact sums.
+        total = Money.of("999999999999.99", COP) + Money.of("0.01", COP)
+        assert total.amount == Decimal("1000000000000.00")
+        assert Money.from_minor(10**15, COP).amount == Decimal("10000000000000.00")
 
     def test_sign_predicates(self) -> None:
         assert Money.of("1", COP).is_positive()

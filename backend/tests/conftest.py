@@ -61,7 +61,11 @@ def _docker_available() -> bool:
     try:
         import docker  # type: ignore[import-untyped]
 
-        docker.from_env().ping()
+        client = docker.from_env()
+        try:
+            client.ping()
+        finally:
+            client.close()
     except Exception:
         return False
     return True

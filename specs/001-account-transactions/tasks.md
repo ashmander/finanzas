@@ -198,13 +198,13 @@ implementar.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T086 [P] Test de redacción de logs: ninguna línea contiene email, password ni montos tras flujos completos en backend/tests/integration/test_log_redaction.py
-- [ ] T087 [P] Test E2E de aislamiento entre usuarios (quickstart escenario 12) en frontend/tests/e2e/isolation.spec.ts
-- [ ] T088 [P] Script de backup y restauración de la base (SQLite `.backup` / `pg_dump`) con test de restauración en backend/scripts/backup.sh y backend/tests/integration/test_backup_restore.py
-- [ ] T089 [P] Registrar ADRs en docs/adr/: 0001-money-representation (incluye política de redondeo de data-model.md › Money), 0002-derived-balances, 0003-session-auth
-- [ ] T090 [P] Crear CHANGELOG.md con entrada de la versión 0.1.0
-- [ ] T091 Revisión de accesibilidad y diseño responsive móvil de todas las páginas en frontend/src/
-- [ ] T092 Ejecutar validación completa de specs/001-account-transactions/quickstart.md (quality gates + 12 escenarios + SC-002/SC-003) y corregir hallazgos
+- [X] T086 [P] Test de redacción de logs: ninguna línea contiene email, password ni montos tras flujos completos en backend/tests/integration/test_log_redaction.py
+- [X] T087 [P] Test E2E de aislamiento entre usuarios (quickstart escenario 12) en frontend/tests/e2e/isolation.spec.ts
+- [X] T088 [P] Script de backup y restauración de la base (SQLite `.backup` / `pg_dump`) con test de restauración en backend/scripts/backup.sh y backend/tests/integration/test_backup_restore.py
+- [X] T089 [P] Registrar ADRs en docs/adr/: 0001-money-representation (incluye política de redondeo de data-model.md › Money), 0002-derived-balances, 0003-session-auth
+- [X] T090 [P] Crear CHANGELOG.md con entrada de la versión 0.1.0
+- [X] T091 Revisión de accesibilidad y diseño responsive móvil de todas las páginas en frontend/src/
+- [X] T092 Ejecutar validación completa de specs/001-account-transactions/quickstart.md (quality gates + 12 escenarios + SC-002/SC-003) y corregir hallazgos
 
 ---
 

@@ -9,6 +9,7 @@ import type { Account } from './api'
 import { AccountForm } from './AccountForm'
 import { useAccounts, useArchiveAccount, useUnarchiveAccount } from './hooks'
 import { ACCOUNT_TYPE_LABELS, DUPLICATE_NAME_MESSAGE } from './labels'
+import { useDocumentTitle } from '../../lib/useDocumentTitle'
 
 type View = 'active' | 'archived'
 
@@ -23,6 +24,7 @@ function actionErrorMessage(error: unknown): string {
 }
 
 export function AccountsPage() {
+  useDocumentTitle('Cuentas')
   const [view, setView] = useState<View>('active')
   const [editing, setEditing] = useState<Account | 'new' | null>(null)
   const accountsQuery = useAccounts(view)

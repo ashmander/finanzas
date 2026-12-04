@@ -5,6 +5,7 @@ import { api, unwrap, type Schemas } from '../../api/client'
 import { MoneyText } from '../../components/MoneyText'
 import { ProblemAlert } from '../../components/ProblemAlert'
 import { ACCOUNT_TYPE_LABELS } from '../accounts/labels'
+import { useDocumentTitle } from '../../lib/useDocumentTitle'
 
 type Summary = Schemas['SummaryOut']
 
@@ -16,6 +17,7 @@ function fetchSummary(): Promise<Summary> {
 
 /** Home: active accounts with their balance and totals per currency (FR-012). */
 export function SummaryPage() {
+  useDocumentTitle('Resumen')
   const { data, isPending, isError } = useQuery({
     queryKey: summaryQueryKey,
     queryFn: fetchSummary,

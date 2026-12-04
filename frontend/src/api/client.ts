@@ -88,3 +88,11 @@ export async function unwrap<T>(call: Promise<FetchResult<T>>): Promise<T> {
   }
   return data as T
 }
+
+const MAX_RETRIES = 2
+
+/** Retry only what may succeed later: network and 5xx errors, never 4xx (404 stays 404). */
+export function shouldRetry(failureCount: number, error: unknown): boolean {
+  if (error instanceof ApiError && error.status < 500) return false
+  return failureCount < MAX_RETRIES
+}

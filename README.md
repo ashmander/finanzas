@@ -25,6 +25,13 @@ uv run fastapi dev src/finanzas/main.py
 cd frontend && pnpm install && pnpm dev
 ```
 
+## Operación y documentación
+
+- Backup / restauración de la base: `backend/scripts/backup.sh backup|restore ARCHIVO`
+  (SQLite o PostgreSQL según `FINANZAS_DATABASE_URL`; detener la app antes de restaurar).
+- Decisiones de arquitectura: [`docs/adr/`](docs/adr/README.md).
+- Cambios por versión: [`CHANGELOG.md`](CHANGELOG.md).
+
 ## Features
 
 | # | Feature | Spec |

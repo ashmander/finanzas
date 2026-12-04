@@ -11,6 +11,7 @@ import { Input } from '../../components/Input'
 import { ProblemAlert } from '../../components/ProblemAlert'
 import { AuthCard } from './AuthCard'
 import { useRegister, useSession } from './hooks'
+import { useDocumentTitle } from '../../lib/useDocumentTitle'
 
 const schema = z.object({
   email: z.email({ error: 'Ingresa un email válido' }),
@@ -35,6 +36,7 @@ function browserTimezone(): string {
 }
 
 export function RegisterPage() {
+  useDocumentTitle('Crea tu cuenta')
   const { data: session } = useSession()
   const registerMutation = useRegister()
   const {

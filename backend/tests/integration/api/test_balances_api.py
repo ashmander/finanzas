@@ -179,3 +179,21 @@ def test_today_follows_user_timezone(ana: TestClient, clock: FakeClock) -> None:
     clock.set(datetime(2026, 12, 3, 3, 0, tzinfo=UTC))  # still Dec 2 in Bogotá
     acc = create_account(ana, "Banco")
     assert ana.get(f"{API}/accounts/{acc['id']}/balance").json()["as_of"] == str(date(2026, 12, 2))
+
+
+def test_balances_beyond_the_input_limit_stay_readable(ana: TestClient) -> None:
+    """The 999.999.999.999,99 limit applies to entered amounts, not to derived balances."""
+    acc = create_account(ana, "Caja JPY", currency="JPY", initial="999999999999")
+    other = create_account(ana, "Otra JPY", currency="JPY", initial="999999999999")
+    record(ana, acc, "1", "2026-12-01", kind="income")
+
+    assert ana.get(f"{API}/accounts/{acc['id']}").json()["balance"] == "1000000000000"
+    summary = ana.get(f"{API}/summary")
+    assert summary.status_code == 200
+    assert summary.json()["totals_by_currency"] == [{"amount": "1999999999999", "currency": "JPY"}]
+    ledger = ana.get(f"{API}/accounts/{acc['id']}/transactions").json()
+    assert ledger["items"][0]["running_balance"] == "1000000000000"
+    assert ledger["closing_balance"]["amount"] == "1000000000000"
+    balance = ana.get(f"{API}/accounts/{acc['id']}/balance").json()
+    assert balance["balance"]["amount"] == "1000000000000"
+    assert other["balance"] == "999999999999"

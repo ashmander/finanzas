@@ -373,7 +373,7 @@ export interface components {
             initial_balance: string;
             /**
              * Balance
-             * @example 25500.00
+             * @example 1174500.00
              */
             balance: string;
             /**
@@ -527,7 +527,7 @@ export interface components {
             is_voided: boolean;
             /**
              * Running Balance
-             * @example 25500.00
+             * @example 1174500.00
              */
             running_balance: string;
         };
@@ -544,7 +544,7 @@ export interface components {
         MoneyOut: {
             /**
              * Amount
-             * @example 25500.00
+             * @example 1174500.00
              */
             amount: string;
             /**

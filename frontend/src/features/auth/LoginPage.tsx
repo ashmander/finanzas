@@ -11,6 +11,7 @@ import { Input } from '../../components/Input'
 import { ProblemAlert } from '../../components/ProblemAlert'
 import { AuthCard } from './AuthCard'
 import { useLogin, useSession } from './hooks'
+import { useDocumentTitle } from '../../lib/useDocumentTitle'
 
 const schema = z.object({
   email: z.email({ error: 'Ingresa un email válido' }),
@@ -27,6 +28,7 @@ function loginErrorMessage(error: unknown): string {
 }
 
 export function LoginPage() {
+  useDocumentTitle('Iniciar sesión')
   const { data: session } = useSession()
   const location = useLocation()
   const loginMutation = useLogin()

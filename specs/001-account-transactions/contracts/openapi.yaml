@@ -427,6 +427,14 @@ components:
       pattern: '^-?\d{1,12}(\.\d{1,4})?$'
       examples: ['25500.00']
 
+    BalanceString:
+      type: string
+      pattern: '^-?\d{1,18}(\.\d{1,4})?$'
+      description: >-
+        Valor derivado (saldo, total, saldo corrido). Es una suma exacta y puede superar el
+        límite de los montos ingresados (999999999999.99).
+      examples: ['1174500.00']
+
     PositiveDecimalString:
       type: string
       pattern: '^\d{1,12}(\.\d{1,4})?$'
@@ -436,7 +444,7 @@ components:
       type: object
       required: [amount, currency]
       properties:
-        amount: { $ref: '#/components/schemas/DecimalString' }
+        amount: { $ref: '#/components/schemas/BalanceString' }
         currency: { $ref: '#/components/schemas/CurrencyCode' }
 
     AccountType:
@@ -452,7 +460,7 @@ components:
         type: { $ref: '#/components/schemas/AccountType' }
         currency: { $ref: '#/components/schemas/CurrencyCode' }
         initial_balance: { $ref: '#/components/schemas/DecimalString' }
-        balance: { $ref: '#/components/schemas/DecimalString' }
+        balance: { $ref: '#/components/schemas/BalanceString' }
         status: { type: string, enum: [active, archived] }
         has_transactions: { type: boolean }
         created_at: { type: string, format: date-time }
@@ -534,7 +542,7 @@ components:
         - type: object
           required: [running_balance]
           properties:
-            running_balance: { $ref: '#/components/schemas/DecimalString' }
+            running_balance: { $ref: '#/components/schemas/BalanceString' }
 
     TransferCreate:
       type: object

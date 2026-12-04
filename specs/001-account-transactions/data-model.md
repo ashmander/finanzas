@@ -28,7 +28,10 @@ Montos en DB: entero en unidades menores (`*_minor`). Timestamps: UTC con zona.
 - Operaciones `+`/`-` solo entre la misma moneda; si no → `CurrencyMismatchError`.
 - `from_minor(int, currency)` / `to_minor() -> int`; un monto con más decimales que
   `exponent` → `InvalidAmountError` (no se redondea silenciosamente).
-- |amount| ≤ 999.999.999.999,99; si no → `AmountOutOfRangeError` (422).
+- Montos **ingresados** (saldo inicial, transacciones, transferencias): |amount| ≤
+  999.999.999.999,99; si no → `AmountOutOfRangeError` (422). Los valores **derivados** (saldos,
+  totales, saldo corrido) son sumas exactas sin tope: pueden superar ese límite y siempre se
+  pueden leer (`BalanceString` en el contrato, hasta 18 dígitos enteros).
 - Política de redondeo: esta feature nunca redondea (rechaza). Si una feature futura necesita
   redondear, MUST usar una única función `Money.quantize()` con `ROUND_HALF_EVEN` (ADR 0001).
 

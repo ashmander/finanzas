@@ -50,6 +50,7 @@ describe('summary', () => {
     renderApp('/')
 
     expect(await screen.findByRole('heading', { name: 'Resumen' })).toBeInTheDocument()
+    expect(document.title).toBe('Resumen · Finanzas')
     const accounts = await screen.findByRole('list', { name: 'Cuentas activas' })
     const cash = within(accounts).getByRole('listitem', { name: 'Efectivo' })
     expect(within(cash).getByText(money('200000.00'))).toBeInTheDocument()

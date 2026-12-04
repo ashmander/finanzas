@@ -20,6 +20,8 @@ from finanzas.domain.users import User
 
 CurrencyCode = Annotated[str, Field(pattern=r"^[A-Z]{3}$", examples=["COP"])]
 DecimalString = Annotated[str, Field(pattern=r"^-?\d{1,12}(\.\d{1,4})?$", examples=["25500.00"])]
+# Derived values (balances, totals) are exact sums and may exceed the input limit.
+BalanceString = Annotated[str, Field(pattern=r"^-?\d{1,18}(\.\d{1,4})?$", examples=["1174500.00"])]
 PositiveDecimalString = Annotated[
     str,
     Field(
@@ -48,7 +50,7 @@ class Problem(ApiModel):
 
 
 class MoneyOut(ApiModel):
-    amount: DecimalString
+    amount: BalanceString
     currency: CurrencyCode
 
     @classmethod
@@ -106,7 +108,7 @@ class AccountOut(ApiModel):
     type: AccountType
     currency: CurrencyCode
     initial_balance: DecimalString
-    balance: DecimalString
+    balance: BalanceString
     status: Literal["active", "archived"]
     has_transactions: bool
     created_at: datetime
@@ -263,7 +265,7 @@ class BalanceOut(ApiModel):
 
 
 class LedgerEntryOut(TransactionOut):
-    running_balance: DecimalString
+    running_balance: BalanceString
 
     @classmethod
     def from_entry(cls, entry: LedgerEntry) -> LedgerEntryOut:

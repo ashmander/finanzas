@@ -24,6 +24,7 @@ import {
   FUTURE_DATE_MESSAGE,
   transactionFieldErrors,
 } from './messages'
+import { useDocumentTitle } from '../../lib/useDocumentTitle'
 
 const KINDS = [
   { value: 'expense', label: 'Gasto' },
@@ -65,6 +66,7 @@ function buildSchema(exponentOf: (accountId: string) => number, today: string) {
 }
 
 export function NewTransactionPage() {
+  useDocumentTitle('Registrar movimiento')
   const accountsQuery = useAccounts('active')
   const { data: session } = useSession()
 

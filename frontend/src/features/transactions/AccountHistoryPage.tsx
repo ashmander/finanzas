@@ -9,6 +9,7 @@ import { MoneyText } from '../../components/MoneyText'
 import { ProblemAlert } from '../../components/ProblemAlert'
 import { formatDate } from '../../lib/dates'
 import { formatMoney } from '../../lib/money'
+import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { useAccount } from '../accounts/hooks'
 import { ACCOUNT_TYPE_LABELS } from '../accounts/labels'
 import { useBalanceAsOf, useLedger } from './hooks'
@@ -22,8 +23,10 @@ const RANGE_ERROR = 'La fecha inicial no puede ser posterior a la final'
 export function AccountHistoryPage() {
   const { accountId = '' } = useParams()
   const accountQuery = useAccount(accountId)
+  const notFound = accountQuery.error instanceof ApiError && accountQuery.error.status === 404
+  useDocumentTitle(notFound ? 'Cuenta no encontrada' : accountQuery.data?.name)
 
-  if (accountQuery.error instanceof ApiError && accountQuery.error.status === 404) {
+  if (notFound) {
     return (
       <section className="flex flex-col gap-2">
         <p className="text-sm text-slate-600">Cuenta no encontrada.</p>

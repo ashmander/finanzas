@@ -20,6 +20,7 @@ import { useSession } from '../auth/hooks'
 import { FUTURE_DATE_MESSAGE, voidErrorMessage } from '../transactions/messages'
 import type { Transfer } from './api'
 import { useCreateTransfer, useVoidTransfer } from './hooks'
+import { useDocumentTitle } from '../../lib/useDocumentTitle'
 
 const DESTINATION_REQUIRED = 'Elige la cuenta destino'
 
@@ -59,6 +60,7 @@ function serverFieldErrors(error: unknown): [Field, string][] {
 }
 
 export function TransferPage() {
+  useDocumentTitle('Transferir')
   const accountsQuery = useAccounts('active')
   const { data: session } = useSession()
   const accounts = accountsQuery.data ?? []

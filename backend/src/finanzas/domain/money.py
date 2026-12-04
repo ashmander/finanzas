@@ -57,8 +57,6 @@ class Money:
     def __post_init__(self) -> None:
         if not isinstance(self.amount, Decimal) or not self.amount.is_finite():
             raise InvalidAmountError(field="amount")
-        if abs(self.amount) > MAX_AMOUNT:
-            raise AmountOutOfRangeError(field="amount")
         canonical = self.amount.quantize(self.currency.quantum, rounding=ROUND_DOWN)
         if canonical != self.amount:
             raise InvalidAmountError(
@@ -73,6 +71,11 @@ class Money:
 
     @classmethod
     def of(cls, amount: str | Decimal | int, currency: Currency | str) -> Money:
+        """Parse an entered amount: |amount| ≤ MAX_AMOUNT, else AmountOutOfRangeError.
+
+        The limit applies to amounts users enter. Derived values (balances, totals) come from
+        `from_minor` and arithmetic and are exact sums with no upper limit.
+        """
         cur = currency if isinstance(currency, Currency) else Currency.of(currency)
         if isinstance(amount, bool) or not isinstance(amount, str | Decimal | int):
             raise InvalidAmountError(field="amount")
@@ -80,6 +83,8 @@ class Money:
             value = Decimal(amount.strip()) if isinstance(amount, str) else Decimal(amount)
         except InvalidOperation:
             raise InvalidAmountError(field="amount") from None
+        if value.is_finite() and abs(value) > MAX_AMOUNT:
+            raise AmountOutOfRangeError(field="amount")
         return cls(value, cur)
 
     @classmethod

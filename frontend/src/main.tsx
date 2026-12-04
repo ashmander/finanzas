@@ -4,10 +4,13 @@ import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider } from 'react-router'
 
 import './index.css'
+import { shouldRetry } from './api/client'
 import { routes } from './routes'
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false } },
+  defaultOptions: {
+    queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: shouldRetry },
+  },
 })
 const router = createBrowserRouter(routes)
 

@@ -20,6 +20,8 @@ from finanzas.infrastructure.repositories import (
 
 
 def create_db_engine(url: str) -> Engine:
+    # hide_parameters: SQL errors must not carry emails, hashes or amounts into the logs
+    # (constitution V); tracebacks keep the statement but not its values.
     if url.startswith("sqlite"):
         in_memory = url in {"sqlite://", "sqlite:///:memory:"}
         engine = create_engine(
@@ -27,10 +29,11 @@ def create_db_engine(url: str) -> Engine:
             connect_args={"check_same_thread": False},
             # One shared connection keeps an in-memory DB alive across threads (tests).
             poolclass=StaticPool if in_memory else None,
+            hide_parameters=True,
         )
         event.listen(engine, "connect", _sqlite_pragmas)
         return engine
-    return create_engine(url, pool_pre_ping=True)
+    return create_engine(url, pool_pre_ping=True, hide_parameters=True)
 
 
 def _sqlite_pragmas(dbapi_connection: Any, _record: Any) -> None:

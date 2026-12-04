@@ -21,7 +21,7 @@ from finanzas.application.accounts import AccountService
 from finanzas.application.auth import AuthService
 from finanzas.application.balances import BalanceService
 from finanzas.application.transactions import TransactionService
-from finanzas.domain.money import Money
+from finanzas.domain.money import Currency, Money
 from finanzas.domain.users import User
 from finanzas.infrastructure.db import (
     SqlAlchemyUnitOfWork,
@@ -97,11 +97,13 @@ class Ledger:
         )
 
     def check(self, currency: str) -> None:
+        # Expected values are derived sums: built directly, not parsed as user input.
+        cur = Currency.of(currency)
         current = self.accounts.get(self.user.id, self.account_id).balance
-        assert current == Money.of(self.expected(), currency)
+        assert current == Money(self.expected(), cur)
         for as_of in {TODAY - timedelta(days=d) for d in (0, 7, 30, 90, 365)}:
             got = self.balances.balance_as_of(self.user, self.account_id, as_of).balance
-            assert got == Money.of(self.expected(as_of), currency)
+            assert got == Money(self.expected(as_of), cur)
         page = self.balances.ledger(self.user, self.account_id, limit=200)
         if page.items:
             assert page.items[0].running_balance == current
