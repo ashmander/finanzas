@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { to: '/accounts', label: 'Cuentas', end: false },
   { to: '/transactions/new', label: 'Registrar', end: false },
   { to: '/transfers/new', label: 'Transferir', end: false },
+  { to: '/voice', label: 'Voz', end: false },
 ]
 
 export function AppLayout() {
@@ -37,9 +38,9 @@ export function AppLayout() {
       </a>
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <span className="font-semibold text-emerald-700">Finanzas</span>
-            <nav aria-label="Principal" className="flex gap-4 text-sm">
+            <nav aria-label="Principal" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
               {NAV_ITEMS.map((item) => (
                 <NavLink
                   key={item.to}

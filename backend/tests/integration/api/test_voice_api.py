@@ -1,0 +1,220 @@
+"""POST /voice-drafts and GET /voice-drafts/quota with fake providers (contracts/openapi.yaml)."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+
+from finanzas.config import Settings
+from finanzas.domain.errors import VoiceProviderError
+from finanzas.infrastructure.ai.factory import DisabledVoice
+from finanzas.infrastructure.models import TransactionModel, TransferModel
+from tests.fakes import FakeClock, FakeEntryInterpreter, FakeSpeechToText, interpretation
+from tests.helpers import API, assert_problem, register_and_login
+
+AUDIO = b"\x1aE\xdf\xa3fake-audio"
+
+
+@pytest.fixture
+def fakes(app: FastAPI) -> tuple[FakeSpeechToText, FakeEntryInterpreter]:
+    stt = FakeSpeechToText("ayer pagué 50 mil en Rappi con la Nu")
+    interpreter = FakeEntryInterpreter(
+        interpretation(account_ref="a1", amount="50000", date="2026-12-01", description="Rappi")
+    )
+    app.state.speech_to_text = stt
+    app.state.entry_interpreter = interpreter
+    return stt, interpreter
+
+
+@pytest.fixture
+def ana(client: TestClient) -> TestClient:
+    register_and_login(client)
+    response = client.post(
+        f"{API}/accounts", json={"name": "Nu", "type": "savings", "currency": "COP"}
+    )
+    assert response.status_code == 201
+    return client
+
+
+def post_note(
+    client: TestClient,
+    audio: bytes = AUDIO,
+    mime: str = "audio/webm",
+    duration_ms: str = "4000",
+) -> Any:
+    return client.post(
+        f"{API}/voice-drafts",
+        files={"audio": ("note.webm", audio, mime)},
+        data={"duration_ms": duration_ms},
+    )
+
+
+def _count(app: FastAPI, model: type) -> int:
+    with app.state.engine.connect() as conn:
+        return int(conn.scalar(select(func.count()).select_from(model)) or 0)
+
+
+def test_note_returns_transcript_draft_and_quota(
+    app: FastAPI, ana: TestClient, fakes: tuple[FakeSpeechToText, FakeEntryInterpreter]
+) -> None:
+    accounts = ana.get(f"{API}/accounts").json()
+    response = post_note(ana)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["transcript"] == "ayer pagué 50 mil en Rappi con la Nu"
+    draft = body["draft"]
+    assert draft["kind"] == "expense"
+    assert draft["account_id"] == accounts[0]["id"]
+    assert draft["amount"] == "50000.00"
+    assert draft["currency"] == "COP"
+    assert draft["transaction_date"] == "2026-12-01"
+    assert draft["description"] == "Rappi"
+    assert draft["missing_fields"] == []
+    assert draft["notices"] == []
+    assert draft["confirmable"] is True
+    assert body["quota"]["used"] == 1
+    assert body["quota"]["remaining"] == 19
+    assert body["quota"]["limit"] == 20
+    # A draft is never registered (FR-006, SC-004).
+    assert _count(app, TransactionModel) == 0
+    assert _count(app, TransferModel) == 0
+    assert fakes[0].calls[0][0] == AUDIO
+
+
+def test_quota_endpoint(ana: TestClient, fakes: object) -> None:
+    assert ana.get(f"{API}/voice-drafts/quota").json()["used"] == 0
+    post_note(ana)
+    quota = ana.get(f"{API}/voice-drafts/quota").json()
+    assert (quota["used"], quota["remaining"]) == (1, 19)
+    assert quota["resets_at"].startswith("2026-12-03T05:00:00")
+
+
+def test_requires_session_and_csrf(client: TestClient, fakes: object) -> None:
+    assert post_note(client).status_code == 401
+    assert client.get(f"{API}/voice-drafts/quota").status_code == 401
+
+    register_and_login(client)
+    client.headers.pop("X-CSRF-Token")
+    response = post_note(client)
+    assert response.status_code == 403
+
+
+def test_too_large_audio_is_413(ana: TestClient, fakes: tuple[FakeSpeechToText, Any]) -> None:
+    response = post_note(ana, audio=b"x" * (524_288 + 1))
+
+    assert response.status_code == 413
+    assert_problem(response.json(), 413)
+    assert response.json()["type"] == "/problems/audio_too_large"
+    assert fakes[0].calls == []
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "code"),
+    [
+        ({"duration_ms": "15501"}, "audio_too_long"),
+        ({"audio": b""}, "audio_empty"),
+        ({"mime": "text/plain"}, "audio_unsupported"),
+    ],
+)
+def test_invalid_audio_is_422(
+    ana: TestClient, fakes: tuple[FakeSpeechToText, Any], kwargs: dict[str, Any], code: str
+) -> None:
+    response = post_note(ana, **kwargs)
+
+    assert response.status_code == 422, response.text
+    assert response.json()["type"] == f"/problems/{code}"
+    assert fakes[0].calls == []
+
+
+def test_missing_duration_is_a_validation_error(ana: TestClient, fakes: object) -> None:
+    response = ana.post(f"{API}/voice-drafts", files={"audio": ("n.webm", AUDIO, "audio/webm")})
+
+    assert response.status_code == 422
+
+
+def test_unintelligible_note_is_422(ana: TestClient, fakes: tuple[FakeSpeechToText, Any]) -> None:
+    fakes[0].transcript = ""
+
+    response = post_note(ana)
+
+    assert response.status_code == 422
+    assert response.json()["type"] == "/problems/audio_unintelligible"
+
+
+def test_fourth_note_in_a_minute_is_429(ana: TestClient, clock: FakeClock, fakes: object) -> None:
+    for _ in range(3):
+        assert post_note(ana).status_code == 200
+
+    response = post_note(ana)
+    assert response.status_code == 429
+    assert int(response.headers["Retry-After"]) > 0
+
+    clock.advance(timedelta(minutes=1))
+    assert post_note(ana).status_code == 200
+
+
+def test_daily_quota_is_429_with_retry_after(
+    ana: TestClient, clock: FakeClock, fakes: object
+) -> None:
+    for i in range(20):
+        assert post_note(ana).status_code == 200, i
+        clock.advance(timedelta(seconds=21))  # stay under 3 per minute
+
+    response = post_note(ana)
+
+    assert response.status_code == 429
+    assert response.json()["type"] == "/problems/daily_quota_exceeded"
+    assert int(response.headers["Retry-After"]) > 0
+
+
+def test_provider_error_is_502_and_does_not_count(
+    ana: TestClient, fakes: tuple[Any, FakeEntryInterpreter]
+) -> None:
+    fakes[1].error = VoiceProviderError()
+
+    response = post_note(ana)
+
+    assert response.status_code == 502
+    assert response.json()["type"] == "/problems/voice_provider_error"
+    assert ana.get(f"{API}/voice-drafts/quota").json()["used"] == 0
+
+
+def test_disabled_provider_is_503(app: FastAPI, ana: TestClient) -> None:
+    app.state.speech_to_text = DisabledVoice()
+    app.state.entry_interpreter = DisabledVoice()
+
+    response = post_note(ana)
+
+    assert response.status_code == 503
+    assert response.json()["type"] == "/problems/voice_disabled"
+
+
+def test_default_test_settings_disable_voice(settings: Settings) -> None:
+    assert settings.stt_provider == "disabled"
+    assert settings.llm_provider == "disabled"
+
+
+def test_without_accounts_is_409(client: TestClient, fakes: tuple[FakeSpeechToText, Any]) -> None:
+    register_and_login(client)
+
+    response = post_note(client)
+
+    assert response.status_code == 409
+    assert response.json()["type"] == "/problems/no_active_accounts"
+    assert fakes[0].calls == []
+
+
+def test_oversized_upload_is_rejected_before_parsing(
+    ana: TestClient, fakes: tuple[FakeSpeechToText, Any]
+) -> None:
+    response = post_note(ana, audio=b"x" * (2 * 1024 * 1024))
+
+    assert response.status_code == 413
+    assert response.json()["type"] == "/problems/audio_too_large"
+    assert fakes[0].calls == []

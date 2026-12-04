@@ -11,6 +11,7 @@ import { NewTransactionPage } from './features/transactions/NewTransactionPage'
 import { NotFoundPage } from './features/shell/NotFoundPage'
 import { Root } from './features/shell/Root'
 import { SummaryPage } from './features/summary/SummaryPage'
+import { VoiceRecorderPage } from './features/voice/VoiceRecorder'
 
 export const routes: RouteObject[] = [
   {
@@ -29,6 +30,7 @@ export const routes: RouteObject[] = [
               { path: '/accounts/:accountId', element: <AccountHistoryPage /> },
               { path: '/transactions/new', element: <NewTransactionPage /> },
               { path: '/transfers/new', element: <TransferPage /> },
+              { path: '/voice', element: <VoiceRecorderPage /> },
             ],
           },
         ],

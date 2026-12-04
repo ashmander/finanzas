@@ -1,6 +1,7 @@
-"""Small in-memory fixed-window rate limiter for login attempts (research.md R5).
+"""Small in-memory fixed-window rate limiter.
 
-Keyed by client IP + normalized email. Single-process only, which matches the monolith
+Used for login attempts (001 research.md R5, keyed by client IP + normalized email) and voice
+notes per user (002 research.md R6). Single-process only, which matches the monolith
 deployment (constitution VIII); swap for a shared store if the API is ever scaled out.
 """
 
@@ -14,7 +15,7 @@ from datetime import datetime, timedelta
 from finanzas.api.errors import RateLimitedError
 
 
-class LoginRateLimiter:
+class FixedWindowRateLimiter:
     def __init__(
         self, *, max_attempts: int, window: timedelta, now: Callable[[], datetime]
     ) -> None:
@@ -47,3 +48,7 @@ class LoginRateLimiter:
         expired = [k for k, (s, _) in self._attempts.items() if now - s >= self._window]
         for k in expired:
             del self._attempts[k]
+
+
+# Name kept for the login flow (001).
+LoginRateLimiter = FixedWindowRateLimiter

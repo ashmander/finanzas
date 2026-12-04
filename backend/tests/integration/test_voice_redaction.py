@@ -1,0 +1,105 @@
+"""FR-011 / FR-013 / SC-005: a voice note leaves no transcript, amount, description or account
+name in logs or trace spans; spans only carry whitelisted attributes (research.md R8)."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Iterator
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+from finanzas.config import Settings
+from finanzas.domain.errors import VoiceProviderError
+from finanzas.domain.voice import Interpretation, InterpretedKind
+from finanzas.infrastructure import tracing
+from tests.fakes import FakeEntryInterpreter, FakeSpeechToText
+from tests.helpers import API, register_and_login
+
+ACCOUNT_NAME = "CuentaSecretaZeta"
+TRANSCRIPT = "TranscripcionSecreta pagué 7777777 en DescripcionSecreta"
+AMOUNT = "7777777"
+DESCRIPTION = "DescripcionSecreta"
+SECRETS = [ACCOUNT_NAME, "TranscripcionSecreta", AMOUNT, DESCRIPTION]
+
+
+@pytest.fixture
+def settings() -> Settings:
+    return Settings(
+        env="test",
+        database_url="sqlite://",
+        cors_origins=["http://localhost:5173"],
+        cookie_secure=False,
+        log_level="DEBUG",
+    )
+
+
+@pytest.fixture
+def spans() -> Iterator[InMemorySpanExporter]:
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    tracing.use_provider(provider)
+    yield exporter
+    tracing.use_provider(None)
+
+
+def _post_note(client: TestClient) -> int:
+    response = client.post(
+        f"{API}/voice-drafts",
+        files={"audio": ("note.webm", b"\x1aE\xdf\xa3fake-audio", "audio/webm")},
+        data={"duration_ms": "4000"},
+    )
+    return response.status_code
+
+
+def test_voice_note_leaks_nothing_to_logs_or_spans(
+    app: FastAPI,
+    client: TestClient,
+    caplog: pytest.LogCaptureFixture,
+    spans: InMemorySpanExporter,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    register_and_login(client)
+    created = client.post(
+        f"{API}/accounts", json={"name": ACCOUNT_NAME, "type": "savings", "currency": "COP"}
+    )
+    assert created.status_code == 201
+
+    app.state.speech_to_text = FakeSpeechToText(TRANSCRIPT)
+    app.state.entry_interpreter = FakeEntryInterpreter(
+        Interpretation(
+            kind=InterpretedKind.EXPENSE,
+            account_ref="a1",
+            from_account_ref=None,
+            to_account_ref=None,
+            category_ref=None,
+            amount=AMOUNT,
+            date=None,
+            description=DESCRIPTION,
+        )
+    )
+    assert _post_note(client) == 200
+
+    # Failure path: the provider error must not leak either.
+    app.state.entry_interpreter = FakeEntryInterpreter(error=VoiceProviderError())
+    assert _post_note(client) == 502
+
+    logged = "\n".join(r.getMessage() for r in caplog.records)
+    for secret in SECRETS:
+        assert secret not in logged, secret
+
+    finished = spans.get_finished_spans()
+    assert {s.name for s in finished} >= {"voice.draft"}
+    for span in finished:
+        attrs = dict(span.attributes or {})
+        assert set(attrs) <= tracing.ALLOWED_ATTRIBUTES, (span.name, attrs)
+        rendered = repr(attrs) + span.name
+        for secret in SECRETS:
+            assert secret not in rendered, (span.name, secret)
+    outcomes = {dict(s.attributes or {}).get("outcome") for s in finished}
+    assert {"draft", "error"} <= outcomes

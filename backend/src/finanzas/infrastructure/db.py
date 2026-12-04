@@ -16,6 +16,7 @@ from finanzas.infrastructure.repositories import (
     SqlTransactionRepository,
     SqlTransferRepository,
     SqlUserRepository,
+    SqlVoiceUsageRepository,
 )
 
 
@@ -63,6 +64,7 @@ class SqlAlchemyUnitOfWork:
         self.categories = SqlCategoryRepository(self._session)
         self.transactions = SqlTransactionRepository(self._session)
         self.transfers = SqlTransferRepository(self._session)
+        self.voice_usage = SqlVoiceUsageRepository(self._session)
 
     def __enter__(self) -> Self:
         return self

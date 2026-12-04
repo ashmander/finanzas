@@ -38,6 +38,7 @@ from finanzas.infrastructure.models import (
     TransactionModel,
     TransferModel,
     UserModel,
+    VoiceNoteUsageModel,
 )
 
 _ACTIVE_NAME_INDEX = "uq_accounts_user_active_name"
@@ -449,3 +450,39 @@ def _to_session(row: SessionModel) -> Session:
         expires_at=row.expires_at,
         created_at=row.created_at,
     )
+
+
+class SqlVoiceUsageRepository:
+    """Portable upsert (SQLite and PostgreSQL): UPDATE, else INSERT, retrying on a race."""
+
+    def __init__(self, db: DbSession) -> None:
+        self._db = db
+
+    def count(self, user_id: UUID, usage_date: date) -> int:
+        value = self._db.scalar(
+            select(VoiceNoteUsageModel.count).where(
+                VoiceNoteUsageModel.user_id == user_id,
+                VoiceNoteUsageModel.usage_date == usage_date,
+            )
+        )
+        return value or 0
+
+    def increment(self, user_id: UUID, usage_date: date) -> None:
+        if self._bump(user_id, usage_date):
+            return
+        try:
+            with self._db.begin_nested():
+                self._db.add(VoiceNoteUsageModel(user_id=user_id, usage_date=usage_date, count=1))
+        except IntegrityError:  # a concurrent request inserted the row first
+            self._bump(user_id, usage_date)
+
+    def _bump(self, user_id: UUID, usage_date: date) -> bool:
+        result = self._db.execute(
+            update(VoiceNoteUsageModel)
+            .where(
+                VoiceNoteUsageModel.user_id == user_id,
+                VoiceNoteUsageModel.usage_date == usage_date,
+            )
+            .values(count=VoiceNoteUsageModel.count + 1)
+        )
+        return bool(getattr(result, "rowcount", 0))

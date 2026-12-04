@@ -8,8 +8,8 @@ from datetime import timedelta
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
-from finanzas.api.errors import install_error_handlers
-from finanzas.api.rate_limit import LoginRateLimiter
+from finanzas.api.errors import install_error_handlers, problem_response
+from finanzas.api.rate_limit import FixedWindowRateLimiter, LoginRateLimiter
 from finanzas.api.routes import (
     accounts,
     auth,
@@ -19,12 +19,15 @@ from finanzas.api.routes import (
     summary,
     transactions,
     transfers,
+    voice,
 )
 from finanzas.config import Settings
 from finanzas.domain.ports import Clock
+from finanzas.infrastructure.ai.factory import build_entry_interpreter, build_speech_to_text
 from finanzas.infrastructure.db import create_db_engine, create_session_factory
 from finanzas.infrastructure.logging import configure_logging, request_context_middleware
 from finanzas.infrastructure.security import SystemClock
+from finanzas.infrastructure.tracing import setup_tracing
 
 API_PREFIX = "/api/v1"
 _DOCS_PATHS = (f"{API_PREFIX}/docs", f"{API_PREFIX}/redoc")
@@ -36,6 +39,37 @@ _SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
     "Cache-Control": "no-store",
 }
+
+
+VOICE_UPLOAD_PATH = f"{API_PREFIX}/voice-drafts"
+# Multipart framing around the audio part (boundaries, headers, duration_ms field).
+_MULTIPART_OVERHEAD_BYTES = 16 * 1024
+
+
+def voice_upload_limit_middleware(
+    max_bytes: int,
+) -> Callable[[Request, Callable[[Request], Awaitable[Response]]], Awaitable[Response]]:
+    """Reject oversized voice uploads from Content-Length, before the body is parsed.
+
+    The multipart parser spools large parts to a temporary file; this keeps oversized audio
+    from ever touching the disk (FR-010). The use case re-checks the real size.
+    """
+
+    async def middleware(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if request.method == "POST" and request.url.path == VOICE_UPLOAD_PATH:
+            length = request.headers.get("content-length", "")
+            if length.isdigit() and int(length) > max_bytes + _MULTIPART_OVERHEAD_BYTES:
+                return problem_response(
+                    413,
+                    request=request,
+                    title="Audio file is too large",
+                    code="audio_too_large",
+                )
+        return await call_next(request)
+
+    return middleware
 
 
 async def security_headers_middleware(
@@ -73,6 +107,13 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
         now=clock.now,
     )
 
+    app.state.voice_limiter = FixedWindowRateLimiter(
+        max_attempts=settings.voice_per_minute, window=timedelta(minutes=1), now=clock.now
+    )
+    app.state.speech_to_text = build_speech_to_text(settings)
+    app.state.entry_interpreter = build_entry_interpreter(settings)
+    setup_tracing(settings.otel_endpoint)
+
     install_error_handlers(app)
 
     for router in (
@@ -84,10 +125,12 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
         transactions.router,
         summary.router,
         transfers.router,
+        voice.router,
     ):
         app.include_router(router, prefix=API_PREFIX)
 
     # Middleware added last runs first: CORS outermost so preflight requests short-circuit.
+    app.middleware("http")(voice_upload_limit_middleware(settings.voice_max_bytes))
     app.middleware("http")(security_headers_middleware)
     app.middleware("http")(request_context_middleware)
     app.add_middleware(

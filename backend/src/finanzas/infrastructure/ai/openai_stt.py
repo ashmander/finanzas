@@ -1,0 +1,56 @@
+"""Speech-to-text with OpenAI (research.md R3). Audio stays in memory; nothing is logged."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Sequence
+
+import openai
+from openai import OpenAI
+
+from finanzas.domain.errors import VoiceProviderError
+from finanzas.infrastructure.tracing import voice_span
+
+_EXTENSIONS = {
+    "audio/webm": "webm",
+    "audio/mp4": "mp4",
+    "audio/ogg": "ogg",
+    "audio/wav": "wav",
+    "audio/mpeg": "mp3",
+}
+_MAX_HINTS = 40
+
+
+class OpenAISpeechToText:
+    def __init__(self, client: OpenAI, *, model: str) -> None:
+        self._client = client
+        self._model = model
+
+    def transcribe(self, audio: bytes, mime_type: str, hints: Sequence[str]) -> str:
+        base_mime = mime_type.split(";", 1)[0].strip().lower()
+        filename = f"note.{_EXTENSIONS.get(base_mime, 'webm')}"
+        prompt = "Nota de gasto, ingreso o transferencia en pesos colombianos."
+        if hints:
+            prompt += " Nombres posibles: " + ", ".join(hints[:_MAX_HINTS]) + "."
+
+        with voice_span(
+            "voice.transcribe", provider="openai", model=self._model, audio_bytes=len(audio)
+        ) as span:
+            started = time.perf_counter()
+            try:
+                result = self._client.audio.transcriptions.create(
+                    file=(filename, audio, base_mime),
+                    model=self._model,
+                    language="es",
+                    prompt=prompt,
+                )
+            except openai.OpenAIError as exc:
+                span.set(outcome="error", error_code=type(exc).__name__)
+                raise VoiceProviderError from None
+            span.set(latency_ms=round((time.perf_counter() - started) * 1000), outcome="ok")
+            usage = getattr(result, "usage", None)
+            seconds = getattr(usage, "seconds", None)
+            if isinstance(seconds, int | float):
+                span.set(audio_ms=round(seconds * 1000))
+            text = result if isinstance(result, str) else result.text
+            return text.strip()

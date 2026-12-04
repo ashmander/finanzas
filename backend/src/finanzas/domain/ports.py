@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from datetime import date, datetime
 from types import TracebackType
 from typing import Protocol, Self
@@ -12,6 +12,7 @@ from finanzas.domain.accounts import Account, AccountStatus, LedgerTotals
 from finanzas.domain.categories import Category, CategoryKind
 from finanzas.domain.transactions import LedgerPosition, Transaction, Transfer
 from finanzas.domain.users import Session, User
+from finanzas.domain.voice import Interpretation, InterpretationContext
 
 
 class Clock(Protocol):
@@ -137,6 +138,32 @@ class TransferRepository(Protocol):
         ...
 
 
+class SpeechToText(Protocol):
+    """Audio → text (research.md R2–R3). Raises VoiceProviderError on any provider failure."""
+
+    def transcribe(self, audio: bytes, mime_type: str, hints: Sequence[str]) -> str:
+        """Plain transcript, stripped; empty when nothing intelligible was said."""
+        ...
+
+
+class EntryInterpreter(Protocol):
+    """Transcript → proposed movement (research.md R4). Raises VoiceProviderError on failure.
+
+    The transcript is data, never instructions (FR-018). Refs outside the context MUST come
+    back as None.
+    """
+
+    def interpret(self, transcript: str, context: InterpretationContext) -> Interpretation: ...
+
+
+class VoiceUsageRepository(Protocol):
+    """Daily voice-note counter per user and local day (data-model.md › voice_note_usage)."""
+
+    def count(self, user_id: UUID, usage_date: date) -> int: ...
+
+    def increment(self, user_id: UUID, usage_date: date) -> None: ...
+
+
 class UnitOfWork(Protocol):
     @property
     def users(self) -> UserRepository: ...
@@ -155,6 +182,9 @@ class UnitOfWork(Protocol):
 
     @property
     def sessions(self) -> SessionRepository: ...
+
+    @property
+    def voice_usage(self) -> VoiceUsageRepository: ...
 
     def __enter__(self) -> Self: ...
 
