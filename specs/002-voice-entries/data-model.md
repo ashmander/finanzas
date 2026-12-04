@@ -39,9 +39,9 @@ Mapa privado `ref → UUID` para resolver la respuesta; nunca sale del backend.
 | Campo | Tipo |
 |---|---|
 | `kind` | `expense` \| `income` \| `transfer` \| `unsupported` \| `multiple` |
-| `account_ref` | ref `a*` del contexto o `null` |
-| `from_account_ref` | ref `a*` del contexto o `null` |
-| `to_account_ref` | ref `a*` del contexto o `null` |
+| `account_ref` | ref `a*` del contexto, `unknown` (nombra una cuenta fuera del contexto, p. ej. archivada) o `null` (no menciona cuenta) |
+| `from_account_ref` | ref `a*` del contexto, `unknown` (nombra una cuenta fuera del contexto, p. ej. archivada) o `null` (no menciona cuenta) |
+| `to_account_ref` | ref `a*` del contexto, `unknown` (nombra una cuenta fuera del contexto, p. ej. archivada) o `null` (no menciona cuenta) |
 | `category_ref` | ref `c*` del contexto o `null` |
 | `amount` | string decimal o `null` |
 | `date` | `YYYY-MM-DD` o `null` |
@@ -52,7 +52,7 @@ Mapa privado `ref → UUID` para resolver la respuesta; nunca sale del backend.
 | Campo | Tipo | Reglas |
 |---|---|---|
 | `kind` | `expense` \| `income` \| `transfer` \| `null` | `null` si `unsupported`/`multiple` |
-| `account_id` | UUID \| `null` | gasto/ingreso; si hay una sola cuenta activa y no se mencionó, se propone esa |
+| `account_id` | UUID \| `null` | gasto/ingreso; si hay una sola cuenta activa y no se mencionó (`null`), se propone esa; `unknown` o ref inexistente → faltante |
 | `from_account_id`, `to_account_id` | UUID \| `null` | transferencia; distintas; misma moneda |
 | `amount` | string decimal \| `null` | parseado con `Money` en la moneda de la cuenta; inválido → `null` |
 | `currency` | ISO 4217 \| `null` | de la cuenta resuelta |

@@ -287,21 +287,40 @@ describe('registro por voz: validación y casos límite', () => {
     return { ...view, calls }
   }
 
-  it('cuenta y monto faltantes bloquean la confirmación hasta completarlos', async () => {
+  it('cuenta y monto faltantes se resaltan y bloquean la confirmación hasta completarlos', async () => {
     const { user, calls } = await draftWith({
       account_id: null,
       amount: null,
       currency: null,
-      category_id: null,
-      description: null,
       missing_fields: ['account', 'amount'],
       confirmable: false,
     })
 
+    const confirm = await screen.findByRole('button', { name: 'Confirmar' })
+    expect(screen.getByLabelText('Cuenta')).toHaveAccessibleDescription('Elige una cuenta')
+    expect(screen.getByLabelText('Cuenta')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Monto')).toHaveAccessibleDescription('Ingresa un monto')
+    expect(screen.getByText(/Completa los campos marcados/)).toBeInTheDocument()
+    expect(confirm).toBeDisabled()
+
+    await user.selectOptions(screen.getByLabelText('Cuenta'), NU.id)
+    expect(screen.getByLabelText('Cuenta')).not.toHaveAccessibleDescription('Elige una cuenta')
+    expect(confirm).toBeDisabled()
+    await user.type(screen.getByLabelText('Monto'), '30000')
+    expect(confirm).toBeEnabled()
+    expect(screen.queryByText(/Completa los campos marcados/)).not.toBeInTheDocument()
+
+    await user.click(confirm)
+    await screen.findByText('Movimiento registrado')
+    const posted = calls.find((c) => c.path === '/transactions')?.body as Record<string, string>
+    expect(posted).toMatchObject({ account_id: NU.id, amount: '30000' })
+  })
+
+  it('sin descripción ni categoría: lo pide al confirmar', async () => {
+    const { user, calls } = await draftWith({ category_id: null, description: null })
+
     await user.click(await screen.findByRole('button', { name: 'Confirmar' }))
 
-    expect(screen.getByLabelText('Cuenta')).toHaveAccessibleDescription('Elige una cuenta')
-    expect(screen.getByLabelText('Monto')).toHaveAccessibleDescription('Ingresa un monto')
     expect(screen.getByText('Escribe una descripción o elige una categoría')).toBeInTheDocument()
     expect(calls.some((c) => c.path === '/transactions')).toBe(false)
   })
@@ -374,10 +393,35 @@ describe('registro por voz: validación y casos límite', () => {
     expect(screen.getByRole('button', { name: 'Grabar' })).toBeInTheDocument()
   })
 
-  it('aviso de monto no entendido y otros avisos se muestran en el borrador', async () => {
-    await draftWith({ notices: ['multiple_entries'], confirmable: false })
+  it('varios movimientos en una nota: pide una nota por movimiento y permite regrabar', async () => {
+    const { user, calls } = await draftWith({
+      kind: null,
+      account_id: null,
+      amount: null,
+      currency: null,
+      category_id: null,
+      description: null,
+      notices: ['multiple_entries'],
+      confirmable: false,
+    })
 
-    expect(await screen.findByText(/describe varios movimientos/)).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/describe varios movimientos/)
+    expect(screen.queryByRole('button', { name: 'Confirmar' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Grabar otra nota' }))
+    expect(screen.getByRole('button', { name: 'Grabar' })).toBeInTheDocument()
+    expect(calls.some((c) => c.path === '/transactions')).toBe(false)
+  })
+
+  it('monto no entendido: queda vacío y marcado como faltante', async () => {
+    await draftWith({
+      amount: null,
+      missing_fields: ['amount'],
+      notices: ['invalid_amount'],
+      confirmable: false,
+    })
+
+    expect(await screen.findByLabelText('Monto')).toHaveAccessibleDescription('Ingresa un monto')
+    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled()
   })
 
   it('sin notas restantes el botón de grabar se deshabilita', async () => {

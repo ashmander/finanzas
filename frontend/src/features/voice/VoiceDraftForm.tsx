@@ -16,7 +16,7 @@ import {
   type TransactionField,
 } from '../transactions/messages'
 import type { VoiceDraftResult } from './api'
-import { NOTICE_MESSAGES } from './messages'
+import { MISSING_FIELD_MESSAGES, MISSING_FIELDS_HINT, NOTICE_MESSAGES } from './messages'
 
 interface VoiceDraftFormProps {
   result: VoiceDraftResult
@@ -60,7 +60,13 @@ export function VoiceDraftForm({
     category_id: draft.category_id ?? '',
     description: draft.description ?? '',
   }))
-  const [errors, setErrors] = useState<Partial<Record<TransactionField, string>>>({})
+  const [errors, setErrors] = useState<Partial<Record<TransactionField, string>>>(() => {
+    const missing = new Set(draft.missing_fields)
+    return {
+      ...(missing.has('account') ? { account_id: MISSING_FIELD_MESSAGES.account } : {}),
+      ...(missing.has('amount') ? { amount: MISSING_FIELD_MESSAGES.amount } : {}),
+    }
+  })
 
   const exponentOf = useMemo(() => {
     const exponents = new Map(currencies.map((c) => [c.code, c.exponent]))
@@ -71,6 +77,8 @@ export function VoiceDraftForm({
   }, [accounts, currencies])
   const kindCategories = categories.filter((c) => c.kind === values.kind)
   const notices = draft.notices.filter((n) => n !== 'future_date' && n !== 'invalid_amount')
+  // Required fields the user still has to fill: confirming stays blocked until then (US3-1).
+  const incomplete = !values.account_id || !values.amount.trim()
 
   const set = <K extends keyof Values>(field: K, value: Values[K]) => {
     setValues((current) => ({
@@ -142,6 +150,7 @@ export function VoiceDraftForm({
             {NOTICE_MESSAGES[notice]}
           </p>
         ))}
+        {incomplete && <p className="text-sm text-slate-600">{MISSING_FIELDS_HINT}</p>}
         <ProblemAlert
           message={
             unexpectedError ? 'No se pudo registrar el movimiento. Inténtalo de nuevo.' : null
@@ -232,7 +241,7 @@ export function VoiceDraftForm({
         </FormField>
       </div>
       <div className="flex gap-3 sm:col-span-2">
-        <Button type="submit" loading={recordMutation.isPending}>
+        <Button type="submit" loading={recordMutation.isPending} disabled={incomplete}>
           Confirmar
         </Button>
         <Button variant="secondary" onClick={onDiscard} disabled={recordMutation.isPending}>

@@ -160,7 +160,8 @@ def test_interpreter_uses_strict_schema_with_ref_enums() -> None:
     assert fmt["type"] == "json_schema"
     assert fmt["json_schema"]["strict"] is True
     props = fmt["json_schema"]["schema"]["properties"]
-    assert props["account_ref"]["enum"] == ["a1", "a2", None]
+    assert props["account_ref"]["enum"] == ["a1", "a2", "unknown", None]
+    assert props["from_account_ref"]["enum"] == ["a1", "a2", "unknown", None]
     assert props["category_ref"]["enum"] == ["c1", None]
     assert set(props["kind"]["enum"]) == {
         "expense",
@@ -197,6 +198,14 @@ def test_interpreter_drops_refs_outside_the_context() -> None:
 
     assert result.account_ref is None
     assert result.category_ref is None
+
+
+def test_interpreter_keeps_the_unknown_account_marker() -> None:
+    """A named account outside the context (e.g. archived) must not become "not mentioned"."""
+    content = json.dumps({**json.loads(VALID), "account_ref": "unknown"})
+    interpreter = OpenAICompatibleInterpreter(client(_capture(content, [])), model="mini")
+
+    assert interpreter.interpret("x", context()).account_ref == "unknown"
 
 
 @pytest.mark.parametrize("content", ["not json", json.dumps({"kind": "bribe"}), "[]"])

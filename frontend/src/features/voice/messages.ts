@@ -1,5 +1,5 @@
 import { ApiError } from '../../api/client'
-import type { VoiceNotice } from './api'
+import type { VoiceDraft, VoiceNotice } from './api'
 
 /** Spanish messages for voice errors (problem `type` = /problems/{code}, research.md R11). */
 const BY_CODE: Record<string, string> = {
@@ -39,3 +39,15 @@ export const NOTICE_MESSAGES: Record<VoiceNotice, string> = {
   same_account: 'La cuenta de origen y la de destino deben ser distintas.',
   invalid_amount: 'No entendimos el monto: escríbelo a mano.',
 }
+
+type MissingField = VoiceDraft['missing_fields'][number]
+
+/** Inline errors for the fields the note did not give (spec US3): highlighted from the start. */
+export const MISSING_FIELD_MESSAGES: Record<MissingField, string> = {
+  account: 'Elige una cuenta',
+  from_account: 'Elige la cuenta de origen',
+  to_account: 'Elige la cuenta de destino',
+  amount: 'Ingresa un monto',
+}
+
+export const MISSING_FIELDS_HINT = 'Completa los campos marcados para poder confirmar.'

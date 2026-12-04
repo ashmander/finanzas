@@ -22,6 +22,9 @@ from finanzas.domain.money import MAX_AMOUNT, Money
 
 DESCRIPTION_MAX_LENGTH = 140
 MAX_DECIMALS = 4  # most decimals any supported currency could need; the account decides
+# The note names an account that is not in the context (e.g. an archived one): never resolved,
+# so it stays missing instead of falling back to the only active account (spec US3).
+UNKNOWN_ACCOUNT_REF = "unknown"
 
 
 class InterpretedKind(StrEnum):
@@ -202,9 +205,22 @@ def build_draft(interpretation: Interpretation, context: InterpretationContext) 
 
     if interpretation.kind in (InterpretedKind.EXPENSE, InterpretedKind.INCOME):
         return _income_or_expense(interpretation, context, when, date_notices, description)
+    if interpretation.kind is InterpretedKind.MULTIPLE:
+        return VoiceDraft(kind=None, transaction_date=when, notices=(VoiceNotice.MULTIPLE_ENTRIES,))
 
-    # Transfers (US2) and clarification of unsupported notes (US3) are not built yet.
+    # Unsupported notes; transfers (US2) are not built yet.
     return VoiceDraft(kind=None, transaction_date=when, notices=(VoiceNotice.UNSUPPORTED_INTENT,))
+
+
+def _resolve_account(ref: str | None, context: InterpretationContext) -> ContextAccount | None:
+    """The mentioned account, or the only active one when none was mentioned (spec US3-4).
+
+    A ref that is not in the context (`UNKNOWN_ACCOUNT_REF` for an archived or nonexistent
+    account the note names) is missing, never replaced: the user has to pick (FR-005).
+    """
+    if ref is None and len(context.accounts) == 1:
+        return context.accounts[0]
+    return context.account(ref)
 
 
 def _income_or_expense(
@@ -215,7 +231,7 @@ def _income_or_expense(
     description: str | None,
 ) -> VoiceDraft:
     kind = VoiceDraftKind(interpretation.kind.value)
-    account = context.account(interpretation.account_ref)
+    account = _resolve_account(interpretation.account_ref, context)
     amount, amount_ok = _resolve_amount(
         interpretation.amount, account.currency if account else None
     )

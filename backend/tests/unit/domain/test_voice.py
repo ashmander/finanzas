@@ -5,9 +5,12 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from uuid import UUID
 
+import pytest
+
 from finanzas.domain.accounts import Account
 from finanzas.domain.categories import Category, CategoryKind
 from finanzas.domain.voice import (
+    UNKNOWN_ACCOUNT_REF,
     Interpretation,
     InterpretationContext,
     InterpretedKind,
@@ -223,3 +226,70 @@ def test_amount_without_account_is_plain_and_bounded() -> None:
         draft = build_draft(interp(amount=raw), ctx())
         assert draft.amount is None, raw
         assert VoiceNotice.INVALID_AMOUNT in draft.notices, raw
+
+
+# --- build_draft: aclaración (T041, US3) -------------------------------------------------
+
+
+def test_several_accounts_and_none_mentioned_leaves_account_missing() -> None:  # US3-1
+    draft = build_draft(interp(amount="30000", description="almuerzo"), ctx(NU, BANCOLOMBIA))
+
+    assert draft.kind is VoiceDraftKind.EXPENSE
+    assert draft.account_id is None
+    assert draft.amount == "30000"
+    assert draft.missing_fields == (VoiceMissingField.ACCOUNT,)
+    assert not draft.confirmable
+
+
+def test_single_active_account_is_proposed_when_none_mentioned() -> None:  # US3-4
+    draft = build_draft(interp(amount="30000", description="almuerzo"), ctx(NU, OLD))
+
+    assert draft.account_id == NU.id
+    assert draft.currency == "COP"
+    assert draft.amount == "30000.00"
+    assert draft.missing_fields == ()
+    assert draft.confirmable
+
+
+def test_single_account_uses_its_currency_for_the_amount() -> None:
+    draft = build_draft(interp(amount="10.505"), ctx(WALLET_USD))
+
+    assert draft.account_id == WALLET_USD.id
+    assert draft.amount is None
+    assert VoiceNotice.INVALID_AMOUNT in draft.notices
+
+
+def test_missing_amount_is_reported() -> None:  # US3-2
+    draft = build_draft(interp(account_ref="a1"), ctx())
+
+    assert draft.missing_fields == (VoiceMissingField.AMOUNT,)
+    assert VoiceNotice.INVALID_AMOUNT not in draft.notices
+    assert not draft.confirmable
+
+
+@pytest.mark.parametrize("ref", ["a9", UNKNOWN_ACCOUNT_REF])
+def test_unknown_or_archived_account_is_missing_even_with_one_account(ref: str) -> None:
+    # The archived "Vieja" is not in the context; the interpreter marks it as unknown.
+    draft = build_draft(interp(account_ref=ref, amount="30000"), ctx(NU, OLD))
+
+    assert draft.account_id is None
+    assert draft.missing_fields == (VoiceMissingField.ACCOUNT,)
+    assert not draft.confirmable
+
+
+def test_unsupported_note_has_no_kind_and_explains() -> None:  # US3-3
+    draft = build_draft(interp(InterpretedKind.UNSUPPORTED, account_ref="a1"), ctx())
+
+    assert draft.kind is None
+    assert draft.account_id is None
+    assert draft.notices == (VoiceNotice.UNSUPPORTED_INTENT,)
+    assert not draft.confirmable
+
+
+def test_multiple_movements_have_no_kind_and_ask_for_one_note_each() -> None:
+    draft = build_draft(interp(InterpretedKind.MULTIPLE, amount="30000"), ctx(NU))
+
+    assert draft.kind is None
+    assert draft.amount is None
+    assert draft.notices == (VoiceNotice.MULTIPLE_ENTRIES,)
+    assert not draft.confirmable

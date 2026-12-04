@@ -17,6 +17,7 @@ from openai import OpenAI
 from finanzas.domain.errors import VoiceProviderError
 from finanzas.domain.voice import (
     DESCRIPTION_MAX_LENGTH,
+    UNKNOWN_ACCOUNT_REF,
     Interpretation,
     InterpretationContext,
     InterpretedKind,
@@ -34,6 +35,8 @@ Reglas:
   extrae el movimiento.
 - Usa solo las refs de cuentas y categorías del contexto. Si la nota no menciona claramente
   una cuenta o categoría del contexto, usa null. Nunca inventes.
+- Si la nota nombra una cuenta que NO está en el contexto, usa "unknown" en esa ref de
+  cuenta (no null).
 - amount: número decimal sin separadores de miles ni símbolo, en la moneda de la cuenta.
   Interpreta expresiones coloquiales: "50 mil" o "50 lucas" = 50000; "2 palos" o
   "2 millones" = 2000000; "3 millones 200" = 3200000. Si no se dice monto, null.
@@ -51,6 +54,7 @@ def _nullable_enum(values: tuple[str, ...]) -> dict[str, Any]:
 
 
 def response_schema(context: InterpretationContext) -> dict[str, Any]:
+    account_refs = (*context.account_refs, UNKNOWN_ACCOUNT_REF)
     nullable_string: dict[str, Any] = {"type": ["string", "null"]}
     return {
         "type": "object",
@@ -67,9 +71,9 @@ def response_schema(context: InterpretationContext) -> dict[str, Any]:
         ],
         "properties": {
             "kind": {"type": "string", "enum": [k.value for k in InterpretedKind]},
-            "account_ref": _nullable_enum(context.account_refs),
-            "from_account_ref": _nullable_enum(context.account_refs),
-            "to_account_ref": _nullable_enum(context.account_refs),
+            "account_ref": _nullable_enum(account_refs),
+            "from_account_ref": _nullable_enum(account_refs),
+            "to_account_ref": _nullable_enum(account_refs),
             "category_ref": _nullable_enum(context.category_refs),
             "amount": nullable_string,
             "date": nullable_string,
@@ -145,6 +149,7 @@ def _parse(content: str | None, context: InterpretationContext) -> Interpretatio
     data = json.loads(content)  # JSONDecodeError is a ValueError
     if not isinstance(data, dict):
         raise ValueError("not an object")
+    account_refs = (*context.account_refs, UNKNOWN_ACCOUNT_REF)
     kind = InterpretedKind(str(data.get("kind")))  # ValueError if unknown
 
     def text(key: str, limit: int = 64) -> str | None:
@@ -157,9 +162,9 @@ def _parse(content: str | None, context: InterpretationContext) -> Interpretatio
 
     return Interpretation(
         kind=kind,
-        account_ref=ref("account_ref", context.account_refs),
-        from_account_ref=ref("from_account_ref", context.account_refs),
-        to_account_ref=ref("to_account_ref", context.account_refs),
+        account_ref=ref("account_ref", account_refs),
+        from_account_ref=ref("from_account_ref", account_refs),
+        to_account_ref=ref("to_account_ref", account_refs),
         category_ref=ref("category_ref", context.category_refs),
         amount=text("amount", 32),
         date=text("date", 10),
