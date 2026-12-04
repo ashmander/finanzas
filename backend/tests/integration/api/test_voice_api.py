@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 
 from finanzas.config import Settings
 from finanzas.domain.errors import VoiceProviderError
+from finanzas.domain.voice import InterpretedKind
 from finanzas.infrastructure.ai.factory import DisabledVoice
 from finanzas.infrastructure.models import TransactionModel, TransferModel
 from tests.fakes import FakeClock, FakeEntryInterpreter, FakeSpeechToText, interpretation
@@ -85,6 +86,48 @@ def test_note_returns_transcript_draft_and_quota(
     assert _count(app, TransactionModel) == 0
     assert _count(app, TransferModel) == 0
     assert fakes[0].calls[0][0] == AUDIO
+
+
+def test_transfer_note_drafts_and_confirms_through_the_transfer_endpoint(
+    app: FastAPI, ana: TestClient, fakes: tuple[FakeSpeechToText, FakeEntryInterpreter]
+) -> None:  # spec US2
+    bancolombia = ana.post(
+        f"{API}/accounts",
+        json={
+            "name": "Bancolombia",
+            "type": "savings",
+            "currency": "COP",
+            "initial_balance": "500000",
+        },
+    ).json()
+    nu = ana.get(f"{API}/accounts").json()[0]
+    fakes[1].result = interpretation(
+        InterpretedKind.TRANSFER, from_account_ref="a2", to_account_ref="a1", amount="200000"
+    )
+
+    draft = post_note(ana).json()["draft"]
+
+    assert draft["kind"] == "transfer"
+    assert draft["from_account_id"] == bancolombia["id"]
+    assert draft["to_account_id"] == nu["id"]
+    assert draft["account_id"] is None
+    assert draft["amount"] == "200000.00"
+    assert draft["currency"] == "COP"
+    assert draft["confirmable"] is True
+    assert _count(app, TransferModel) == 0
+
+    confirmed = ana.post(
+        f"{API}/transfers",
+        json={
+            "from_account_id": draft["from_account_id"],
+            "to_account_id": draft["to_account_id"],
+            "amount": draft["amount"],
+            "transaction_date": draft["transaction_date"],
+        },
+    )
+    assert confirmed.status_code == 201, confirmed.text
+    balances = {a["id"]: a["balance"] for a in ana.get(f"{API}/accounts").json()}
+    assert balances == {bancolombia["id"]: "300000.00", nu["id"]: "200000.00"}
 
 
 def test_quota_endpoint(ana: TestClient, fakes: object) -> None:

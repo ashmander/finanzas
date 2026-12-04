@@ -293,3 +293,98 @@ def test_multiple_movements_have_no_kind_and_ask_for_one_note_each() -> None:
     assert draft.amount is None
     assert draft.notices == (VoiceNotice.MULTIPLE_ENTRIES,)
     assert not draft.confirmable
+
+
+# --- build_draft: transferencia (T037, US2) ----------------------------------------------
+
+BANCOLOMBIA_TO_NU = {"from_account_ref": "a2", "to_account_ref": "a1"}
+
+
+def test_transfer_resolves_source_destination_and_amount() -> None:  # US2-1
+    draft = build_draft(
+        interp(InterpretedKind.TRANSFER, **BANCOLOMBIA_TO_NU, amount="200000", category_ref="c1"),
+        ctx(),
+    )
+
+    assert draft.kind is VoiceDraftKind.TRANSFER
+    assert draft.from_account_id == BANCOLOMBIA.id
+    assert draft.to_account_id == NU.id
+    assert draft.account_id is None
+    assert draft.category_id is None  # transfers have no category
+    assert draft.amount == "200000.00"
+    assert draft.currency == "COP"
+    assert draft.transaction_date == TODAY
+    assert draft.missing_fields == ()
+    assert draft.notices == ()
+    assert draft.confirmable
+
+
+def test_transfer_between_currencies_proposes_no_accounts() -> None:  # US2-2
+    draft = build_draft(
+        interp(InterpretedKind.TRANSFER, from_account_ref="a1", to_account_ref="a2", amount="100"),
+        ctx(NU, WALLET_USD),
+    )
+
+    assert draft.kind is VoiceDraftKind.TRANSFER
+    assert draft.from_account_id is None
+    assert draft.to_account_id is None
+    assert draft.currency is None
+    assert draft.amount == "100"
+    assert draft.notices == (VoiceNotice.CURRENCY_MISMATCH,)
+    assert draft.missing_fields == (VoiceMissingField.FROM_ACCOUNT, VoiceMissingField.TO_ACCOUNT)
+    assert not draft.confirmable
+
+
+def test_transfer_to_the_same_account_keeps_only_the_source() -> None:
+    draft = build_draft(
+        interp(InterpretedKind.TRANSFER, from_account_ref="a1", to_account_ref="a1", amount="5000"),
+        ctx(),
+    )
+
+    assert draft.from_account_id == NU.id
+    assert draft.to_account_id is None
+    assert draft.notices == (VoiceNotice.SAME_ACCOUNT,)
+    assert draft.missing_fields == (VoiceMissingField.TO_ACCOUNT,)
+    assert not draft.confirmable
+
+
+def test_transfer_amount_uses_the_source_currency() -> None:
+    other_usd = account("Ahorro USD", "USD", n=5)
+    draft = build_draft(
+        interp(InterpretedKind.TRANSFER, from_account_ref="a1", to_account_ref="a2", amount="10.5"),
+        ctx(WALLET_USD, other_usd),
+    )
+
+    assert draft.amount == "10.50"
+    assert draft.currency == "USD"
+    assert draft.confirmable
+
+
+def test_transfer_with_missing_parts_reports_each() -> None:
+    draft = build_draft(interp(InterpretedKind.TRANSFER, to_account_ref="a1"), ctx(NU))
+
+    # No single-account default for transfers: the source stays missing.
+    assert draft.from_account_id is None
+    assert draft.to_account_id == NU.id
+    assert draft.missing_fields == (VoiceMissingField.FROM_ACCOUNT, VoiceMissingField.AMOUNT)
+
+
+def test_transfer_with_unknown_account_is_missing() -> None:
+    draft = build_draft(
+        interp(InterpretedKind.TRANSFER, from_account_ref=UNKNOWN_ACCOUNT_REF, to_account_ref="a1"),
+        ctx(),
+    )
+
+    assert draft.from_account_id is None
+    assert VoiceMissingField.FROM_ACCOUNT in draft.missing_fields
+
+
+def test_transfer_future_date_and_invalid_amount_block_confirmation() -> None:
+    draft = build_draft(
+        interp(InterpretedKind.TRANSFER, **BANCOLOMBIA_TO_NU, amount="1.001", date="2026-12-09"),
+        ctx(),
+    )
+
+    assert draft.amount is None
+    assert draft.notices == (VoiceNotice.INVALID_AMOUNT, VoiceNotice.FUTURE_DATE)
+    assert not draft.confirmable

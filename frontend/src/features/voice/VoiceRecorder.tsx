@@ -46,11 +46,7 @@ export function VoiceRecorderPage() {
     interpretMutation.reset()
   }
   const quota = quotaQuery.data
-  const showForm =
-    result !== null &&
-    (result.draft.kind === 'expense' || result.draft.kind === 'income') &&
-    accountsQuery.data &&
-    today
+  const showForm = result !== null && result.draft.kind !== null && accountsQuery.data && today
 
   return (
     <section className="flex flex-col gap-4">

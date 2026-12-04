@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Schemas } from '../../src/api/client'
@@ -32,6 +32,7 @@ const BANCOLOMBIA: Account = {
   id: '0193a000-0000-7000-8000-0000000000a2',
   name: 'Bancolombia',
 }
+const WALLET_USD: Account = { ...NU, id: 'acc-usd', name: 'Wallet', currency: 'USD' }
 const FOOD: Category = { id: 'cat-food', name: 'Alimentación', kind: 'expense', is_system: true }
 const QUOTA = { limit: 20, used: 3, remaining: 17, resets_at: '2026-12-03T05:00:00Z' }
 
@@ -108,7 +109,11 @@ function voiceApi(
     'GET /me': () => json(SESSION),
     'GET /accounts': () => json([NU, BANCOLOMBIA]),
     'GET /categories': () => json([FOOD]),
-    'GET /currencies': () => json([{ code: 'COP', exponent: 2 }]),
+    'GET /currencies': () =>
+      json([
+        { code: 'COP', exponent: 2 },
+        { code: 'USD', exponent: 2 },
+      ]),
     'GET /voice-drafts/quota': () => json(QUOTA),
     'POST /voice-drafts': onDraft,
     'POST /transactions': () => json({ id: 'tx-1' }, 201),
@@ -422,6 +427,135 @@ describe('registro por voz: validación y casos límite', () => {
 
     expect(await screen.findByLabelText('Monto')).toHaveAccessibleDescription('Ingresa un monto')
     expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled()
+  })
+
+  it('nota de transferencia: origen y destino editables y confirma con la transferencia', async () => {
+    const DAVIVIENDA: Account = { ...NU, id: 'acc-dav', name: 'Davivienda' }
+    const { user, calls } = await draftWith(
+      {
+        kind: 'transfer',
+        account_id: null,
+        from_account_id: BANCOLOMBIA.id,
+        to_account_id: NU.id,
+        amount: '200000.00',
+        category_id: null,
+        description: null,
+      },
+      {
+        'GET /accounts': () => json([NU, BANCOLOMBIA, DAVIVIENDA, WALLET_USD]),
+        'POST /transfers': () => json({ id: 'tr-1' }, 201),
+      },
+    )
+
+    expect(await screen.findByRole('radio', { name: 'Transferencia' })).toBeChecked()
+    expect(screen.getByLabelText('Origen')).toHaveValue(BANCOLOMBIA.id)
+    expect(screen.getByLabelText('Destino')).toHaveValue(NU.id)
+    expect(screen.queryByLabelText('Cuenta')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Categoría')).not.toBeInTheDocument()
+    // Destinations: other accounts in the source currency only.
+    const destinations = within(screen.getByLabelText('Destino'))
+      .getAllByRole('option')
+      .map((o) => o.textContent)
+    expect(destinations).toEqual(['Elige la cuenta destino', 'Nu (COP)', 'Davivienda (COP)'])
+
+    await user.selectOptions(screen.getByLabelText('Destino'), DAVIVIENDA.id)
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    expect(await screen.findByText('Transferencia registrada')).toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/transfers')?.body).toEqual({
+      from_account_id: BANCOLOMBIA.id,
+      to_account_id: DAVIVIENDA.id,
+      amount: '200000.00',
+      transaction_date: '2026-12-01',
+    })
+    expect(calls.some((c) => c.path === '/transactions')).toBe(false)
+  })
+
+  it('transferencia entre monedas distintas: avisa y pide elegir las cuentas', async () => {
+    const { user } = await draftWith(
+      {
+        kind: 'transfer',
+        account_id: null,
+        from_account_id: null,
+        to_account_id: null,
+        amount: '100',
+        currency: null,
+        category_id: null,
+        description: null,
+        missing_fields: ['from_account', 'to_account'],
+        notices: ['currency_mismatch'],
+        confirmable: false,
+      },
+      { 'GET /accounts': () => json([NU, BANCOLOMBIA, WALLET_USD]) },
+    )
+
+    expect(await screen.findByText(/monedas distintas/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Origen')).toHaveAccessibleDescription('Elige la cuenta de origen')
+    expect(screen.getByLabelText('Destino')).toHaveAccessibleDescription(
+      'Elige la cuenta de destino',
+    )
+    const confirm = screen.getByRole('button', { name: 'Confirmar' })
+    expect(confirm).toBeDisabled()
+
+    await user.selectOptions(screen.getByLabelText('Origen'), WALLET_USD.id)
+    expect(screen.getByLabelText('Destino')).toHaveAccessibleDescription(
+      /No tienes otra cuenta activa en USD/,
+    )
+    await user.selectOptions(screen.getByLabelText('Origen'), NU.id)
+    await user.selectOptions(screen.getByLabelText('Destino'), BANCOLOMBIA.id)
+    expect(confirm).toBeEnabled()
+  })
+
+  it('cambiar el origen limpia un destino que ya no es válido', async () => {
+    const { user } = await draftWith(
+      {
+        kind: 'transfer',
+        account_id: null,
+        from_account_id: BANCOLOMBIA.id,
+        to_account_id: NU.id,
+        category_id: null,
+      },
+      { 'GET /accounts': () => json([NU, BANCOLOMBIA, WALLET_USD]) },
+    )
+
+    await user.selectOptions(await screen.findByLabelText('Origen'), NU.id)
+
+    expect(screen.getByLabelText('Destino')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled()
+  })
+
+  it('error de la transferencia al confirmar se muestra en el campo', async () => {
+    const { user } = await draftWith(
+      {
+        kind: 'transfer',
+        account_id: null,
+        from_account_id: BANCOLOMBIA.id,
+        to_account_id: NU.id,
+        category_id: null,
+      },
+      {
+        'POST /transfers': () =>
+          problem(
+            422,
+            'x',
+            [{ field: 'to_account_id', message: 'x' }],
+            '/problems/same_account_transfer',
+          ),
+      },
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Confirmar' }))
+
+    expect(await screen.findByText('Elige una cuenta distinta al origen')).toBeInTheDocument()
+  })
+
+  it('cambiar de gasto a transferencia conserva la cuenta como origen', async () => {
+    const { user } = await draftWith({})
+
+    await user.click(await screen.findByRole('radio', { name: 'Transferencia' }))
+
+    expect(screen.getByLabelText('Origen')).toHaveValue(NU.id)
+    expect(screen.getByLabelText('Destino')).toHaveValue('')
   })
 
   it('sin notas restantes el botón de grabar se deshabilita', async () => {

@@ -109,13 +109,13 @@ separado.
 
 ### Tests primero (deben fallar)
 
-- [ ] T037 [P] [US2] Unit tests de `build_draft` para `transfer` en backend/tests/unit/domain/test_voice.py: origen y destino resueltos (data-model.md › VoiceDraft.from_account_id, VoiceDraft.to_account_id); monedas distintas → `currency_mismatch` sin cuentas propuestas; origen = destino → `same_account`; monto en la moneda común
-- [ ] T038 [P] [US2] Caso de transferencia en backend/tests/integration/api/test_voice_api.py y en frontend/tests/unit/voice.test.tsx: el borrador muestra origen y destino editables y confirmar llama `useCreateTransfer`
+- [x] T037 [P] [US2] Unit tests de `build_draft` para `transfer` en backend/tests/unit/domain/test_voice.py: origen y destino resueltos (data-model.md › VoiceDraft.from_account_id, VoiceDraft.to_account_id); monedas distintas → `currency_mismatch` sin cuentas propuestas; origen = destino → `same_account`; monto en la moneda común
+- [x] T038 [P] [US2] Caso de transferencia en backend/tests/integration/api/test_voice_api.py y en frontend/tests/unit/voice.test.tsx: el borrador muestra origen y destino editables y confirmar llama `useCreateTransfer`
 
 ### Implementación
 
-- [ ] T039 [US2] Extender `build_draft` con `transfer` (data-model.md › VoiceDraft.from_account_id, VoiceDraft.to_account_id) y los avisos `currency_mismatch` y `same_account` en backend/src/finanzas/domain/voice.py
-- [ ] T040 [US2] Extender frontend/src/features/voice/VoiceDraftForm.tsx con la variante de transferencia (selects de origen y destino filtrados por moneda) que confirma con `useCreateTransfer`
+- [x] T039 [US2] Extender `build_draft` con `transfer` (data-model.md › VoiceDraft.from_account_id, VoiceDraft.to_account_id) y los avisos `currency_mismatch` y `same_account` en backend/src/finanzas/domain/voice.py
+- [x] T040 [US2] Extender frontend/src/features/voice/VoiceDraftForm.tsx con la variante de transferencia (selects de origen y destino filtrados por moneda) que confirma con `useCreateTransfer`
 
 **Checkpoint**: US1 y US2 funcionan de forma independiente.
 

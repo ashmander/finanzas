@@ -205,10 +205,11 @@ def build_draft(interpretation: Interpretation, context: InterpretationContext) 
 
     if interpretation.kind in (InterpretedKind.EXPENSE, InterpretedKind.INCOME):
         return _income_or_expense(interpretation, context, when, date_notices, description)
+    if interpretation.kind is InterpretedKind.TRANSFER:
+        return _transfer(interpretation, context, when, date_notices, description)
     if interpretation.kind is InterpretedKind.MULTIPLE:
         return VoiceDraft(kind=None, transaction_date=when, notices=(VoiceNotice.MULTIPLE_ENTRIES,))
 
-    # Unsupported notes; transfers (US2) are not built yet.
     return VoiceDraft(kind=None, transaction_date=when, notices=(VoiceNotice.UNSUPPORTED_INTENT,))
 
 
@@ -259,6 +260,53 @@ def _income_or_expense(
         category_id=category_id,
         missing_fields=tuple(missing),
         notices=tuple(notices),
+    )
+
+
+def _transfer(
+    interpretation: Interpretation,
+    context: InterpretationContext,
+    when: date,
+    date_notices: list[VoiceNotice],
+    description: str | None,
+) -> VoiceDraft:
+    """Transfer between the user's own accounts in one currency (spec US2, FR-010 of 001).
+
+    No single-account default: a transfer needs two. Accounts that cannot form a valid
+    transfer are not proposed: the user picks them again.
+    """
+    source = context.account(interpretation.from_account_ref)
+    destination = context.account(interpretation.to_account_ref)
+    notices: list[VoiceNotice] = []
+    if source is not None and destination is not None:
+        if source.ref == destination.ref:
+            notices.append(VoiceNotice.SAME_ACCOUNT)
+            destination = None
+        elif source.currency != destination.currency:
+            notices.append(VoiceNotice.CURRENCY_MISMATCH)
+            source = destination = None
+
+    amount, amount_ok = _resolve_amount(interpretation.amount, source.currency if source else None)
+    missing: list[VoiceMissingField] = []
+    if source is None:
+        missing.append(VoiceMissingField.FROM_ACCOUNT)
+    if destination is None:
+        missing.append(VoiceMissingField.TO_ACCOUNT)
+    if amount is None:
+        missing.append(VoiceMissingField.AMOUNT)
+    if not amount_ok:
+        notices.append(VoiceNotice.INVALID_AMOUNT)
+
+    return VoiceDraft(
+        kind=VoiceDraftKind.TRANSFER,
+        transaction_date=when,
+        from_account_id=context.account_id(source.ref) if source else None,
+        to_account_id=context.account_id(destination.ref) if destination else None,
+        amount=amount,
+        currency=source.currency if source else None,
+        description=description,
+        missing_fields=tuple(missing),
+        notices=(*notices, *date_notices),
     )
 
 
