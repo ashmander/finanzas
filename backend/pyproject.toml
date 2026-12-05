@@ -43,7 +43,7 @@ python_version = "3.13"
 plugins = ["pydantic.mypy"]
 mypy_path = "src:."
 explicit_package_bases = true
-files = ["src", "tests", "migrations"]
+files = ["src", "tests", "migrations", "evals"]
 
 [[tool.mypy.overrides]]
 module = ["testcontainers.*", "schemathesis.*"]

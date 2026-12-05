@@ -66,7 +66,9 @@ Verificar además:
 ## Evaluación de precisión (una sola vez)
 
 ```bash
-cd backend && uv run python -m evals.voice.run_eval
+cd backend && uv run python -m evals.voice.run_eval --input-price <USD/1M entrada> --output-price <USD/1M salida>
+# precios del modelo FINANZAS_LLM_MODEL según la página de precios de OpenAI; pide confirmación
+# antes de llamar y escribe evals/voice/results/<fecha>.md (nunca sobrescribe una corrida)
 ```
 
 - Corre las 30 frases de `evals/voice/cases.yaml` contra el intérprete real (sin audio).
