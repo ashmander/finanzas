@@ -151,7 +151,7 @@ separado.
 - [x] T050 [P] Medir a mano con 10 notas reales: SC-002 (borrador < 5 s en al menos 9), SC-001 (flujo completo < 20 s) y SC-007 (costo IA por nota < USD 0,003 sumando minutos de STT y tokens, leídos de los spans en Phoenix); anotarlo en backend/evals/voice/results/<fecha>.md
 - [x] T051 [P] Actualizar CHANGELOG.md (registro por voz) y README.md (cómo habilitar la voz, `FINANZAS_*` y Phoenix opcional, enlace a specs/002-voice-entries/quickstart.md)
 - [x] T052 [P] Pasar ADR 0004 y 0005 a "Aceptado" en docs/adr/README.md y docs/adr/0004-cloud-gcp.md / docs/adr/0005-proteccion-datos.md, marcando en ADR 0005 los ítems ya cumplidos (audio no almacenado, minimización, redacción)
-- [ ] T053 Correr los quality gates completos (ruff, mypy, pytest con cobertura ≥ 90 % en dominio y ≥ 80 % global, pip-audit, lint/typecheck/vitest/build/pnpm audit, Playwright) y validar a mano quickstart.md › Validación manual
+- [x] T053 Correr los quality gates completos (ruff, mypy, pytest con cobertura ≥ 90 % en dominio y ≥ 80 % global, pip-audit, lint/typecheck/vitest/build/pnpm audit, Playwright) y validar a mano quickstart.md › Validación manual
 
 ---
 

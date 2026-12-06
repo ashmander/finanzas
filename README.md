@@ -52,6 +52,7 @@ nunca leen `.env` ni llaman a OpenAI.
 - Backup / restauración de la base: `backend/scripts/backup.sh backup|restore ARCHIVO`
   (SQLite o PostgreSQL según `FINANZAS_DATABASE_URL`; detener la app antes de restaurar).
 - Decisiones de arquitectura: [`docs/adr/`](docs/adr/README.md).
+- Próximas features: [`docs/roadmap.md`](docs/roadmap.md).
 - Cambios por versión: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Features
