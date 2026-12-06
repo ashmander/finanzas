@@ -42,6 +42,17 @@ Cada decisión resuelve una incógnita del Technical Context de [plan.md](./plan
   (FR-012), enviarlos como pista no amplía los datos compartidos.
 - **Alternatives**: `whisper-1`/`gpt-4o-transcribe` (2× costo); faster-whisper local (sin costo,
   pero CPU y peor con ruido; queda posible vía port).
+- **Riesgo pendiente (2026-12-06)**: según información aún por confirmar en la página de
+  *deprecations* de OpenAI, `gpt-4o-mini-transcribe` estaría marcado como obsoleto con retiro
+  el **2027-02-26** (sucesor sugerido: `gpt-transcribe`). Al retirarse, la voz respondería 502
+  (`voice_provider_error`); el registro manual no se afecta. **Antes de febrero de 2027**:
+  1. Confirmar fecha y sucesor en la documentación oficial.
+  2. Verificar que el sucesor acepta la misma llamada (`audio.transcriptions`, `language`,
+     `prompt` con nombres de cuentas) y su precio por minuto (SC-007: < USD 0,003 por nota).
+  3. Cambiar `FINANZAS_STT_MODEL` (sin cambio de código si el punto 2 se cumple) y repetir la
+     medición de T050 con algunas notas reales.
+  La 002 se cierra con `gpt-4o-mini-transcribe` (validado con T049/T050). Va en la 003 o en un
+  cambio pequeño aparte.
 
 ## R4. Interpretación con salida estructurada
 
