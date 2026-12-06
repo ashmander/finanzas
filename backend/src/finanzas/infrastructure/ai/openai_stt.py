@@ -49,8 +49,13 @@ class OpenAISpeechToText:
                 raise VoiceProviderError from None
             span.set(latency_ms=round((time.perf_counter() - started) * 1000), outcome="ok")
             usage = getattr(result, "usage", None)
+            # Duration-billed models report seconds; gpt-4o-*-transcribe bills audio tokens.
             seconds = getattr(usage, "seconds", None)
             if isinstance(seconds, int | float):
                 span.set(audio_ms=round(seconds * 1000))
+            input_tokens = getattr(usage, "input_tokens", None)
+            output_tokens = getattr(usage, "output_tokens", None)
+            if isinstance(input_tokens, int) and isinstance(output_tokens, int):
+                span.set(input_tokens=input_tokens, output_tokens=output_tokens)
             text = result if isinstance(result, str) else result.text
             return text.strip()

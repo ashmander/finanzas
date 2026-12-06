@@ -10,6 +10,9 @@ from typing import Any
 import httpx2
 import pytest
 from openai import OpenAI
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from finanzas.domain.categories import CategoryKind
 from finanzas.domain.errors import VoiceProviderError
@@ -19,6 +22,7 @@ from finanzas.domain.voice import (
     InterpretationContext,
     InterpretedKind,
 )
+from finanzas.infrastructure import tracing
 from finanzas.infrastructure.ai.openai_interpreter import OpenAICompatibleInterpreter
 from finanzas.infrastructure.ai.openai_stt import OpenAISpeechToText
 
@@ -91,6 +95,38 @@ def test_transcription_sends_language_model_and_hints() -> None:
     assert b"Nu" in body
     assert b"Rappi" in body
     assert b"audio/webm" in body
+
+
+@pytest.mark.parametrize(
+    ("usage", "expected"),
+    [
+        (
+            {"type": "tokens", "input_tokens": 61, "output_tokens": 14, "total_tokens": 75},
+            {"input_tokens": 61, "output_tokens": 14},
+        ),
+        ({"type": "duration", "seconds": 4.2}, {"audio_ms": 4200}),
+    ],
+)
+def test_transcription_records_billed_usage_in_the_span(
+    usage: dict[str, Any], expected: dict[str, int]
+) -> None:  # T050 / SC-007: the cost of each note is read from Phoenix
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    tracing.use_provider(provider)
+    try:
+        stt = OpenAISpeechToText(
+            client(lambda _: httpx2.Response(200, json={"text": "hola", "usage": usage})),
+            model="gpt-4o-mini-transcribe",
+        )
+        stt.transcribe(b"audio", "audio/webm", hints=[])
+    finally:
+        tracing.use_provider(None)
+
+    (span,) = exporter.get_finished_spans()
+    attributes = dict(span.attributes or {})
+    assert {k: attributes[k] for k in expected} == expected
+    assert "hola" not in str(attributes)
 
 
 @pytest.mark.parametrize(
