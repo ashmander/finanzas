@@ -98,6 +98,33 @@ def test_transcription_sends_language_model_and_hints() -> None:
 
 
 @pytest.mark.parametrize(
+    "echo",
+    [
+        "Nota de gasto, ingreso o transferencia en pesos colombianos. Nombres posibles: Nu, "
+        "Bancolombia, Alimentación.",
+        "nota de gasto, ingreso o transferencia en pesos colombianos",
+        "Nombres posibles: Nu, Bancolombia.",
+    ],
+)
+def test_silence_echoing_the_prompt_is_an_empty_transcript(echo: str) -> None:
+    # T050 note 11: 3 s of silence came back as the prompt itself → must be 422, not a draft.
+    stt = OpenAISpeechToText(
+        client(lambda _: httpx2.Response(200, json={"text": echo})), model="gpt-4o-mini-transcribe"
+    )
+
+    assert stt.transcribe(b"audio", "audio/webm", hints=["Nu", "Bancolombia"]) == ""
+
+
+def test_a_real_note_mentioning_transfers_is_kept() -> None:
+    text = "pasé 200 mil de Bancolombia a la Nu, es una transferencia"
+    stt = OpenAISpeechToText(
+        client(lambda _: httpx2.Response(200, json={"text": text})), model="gpt-4o-mini-transcribe"
+    )
+
+    assert stt.transcribe(b"audio", "audio/webm", hints=["Nu"]) == text
+
+
+@pytest.mark.parametrize(
     ("usage", "expected"),
     [
         (

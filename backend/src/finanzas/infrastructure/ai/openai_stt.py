@@ -19,6 +19,14 @@ _EXTENSIONS = {
     "audio/mpeg": "mp3",
 }
 _MAX_HINTS = 40
+_PROMPT_BASE = "Nota de gasto, ingreso o transferencia en pesos colombianos."
+_HINTS_LABEL = "Nombres posibles:"
+
+
+def _is_prompt_echo(text: str) -> bool:
+    """On silence the model may return its own prompt instead of nothing (T050, note 11)."""
+    lowered = text.lower()
+    return _PROMPT_BASE.lower()[:40] in lowered or _HINTS_LABEL.lower() in lowered
 
 
 class OpenAISpeechToText:
@@ -29,9 +37,9 @@ class OpenAISpeechToText:
     def transcribe(self, audio: bytes, mime_type: str, hints: Sequence[str]) -> str:
         base_mime = mime_type.split(";", 1)[0].strip().lower()
         filename = f"note.{_EXTENSIONS.get(base_mime, 'webm')}"
-        prompt = "Nota de gasto, ingreso o transferencia en pesos colombianos."
+        prompt = _PROMPT_BASE
         if hints:
-            prompt += " Nombres posibles: " + ", ".join(hints[:_MAX_HINTS]) + "."
+            prompt += f" {_HINTS_LABEL} " + ", ".join(hints[:_MAX_HINTS]) + "."
 
         with voice_span(
             "voice.transcribe", provider="openai", model=self._model, audio_bytes=len(audio)
@@ -57,5 +65,8 @@ class OpenAISpeechToText:
             output_tokens = getattr(usage, "output_tokens", None)
             if isinstance(input_tokens, int) and isinstance(output_tokens, int):
                 span.set(input_tokens=input_tokens, output_tokens=output_tokens)
-            text = result if isinstance(result, str) else result.text
-            return text.strip()
+            text = (result if isinstance(result, str) else result.text).strip()
+            if _is_prompt_echo(text):
+                span.set(outcome="empty")
+                return ""  # treated as unintelligible (422), like a blank transcript
+            return text
