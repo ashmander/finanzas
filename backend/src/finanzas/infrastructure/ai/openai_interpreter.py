@@ -44,6 +44,8 @@ Reglas:
   Si no se dice, null.
 - description: comercio o concepto breve (máx. 140 caracteres), o null.
 - Gasto/ingreso: usa account_ref. Transferencia: usa from_account_ref y to_account_ref.
+- Transferencia: si la nota no dice de qué cuenta sale o a cuál llega, usa null en esa ref.
+  Nunca deduzcas el origen ni el destino.
 - kind "unsupported" si la nota no es gasto, ingreso ni transferencia (p. ej. una
   pregunta). kind "multiple" si describe más de un movimiento.
 """
