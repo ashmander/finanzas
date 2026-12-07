@@ -6,8 +6,46 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
-Registro de movimientos por voz ([spec 002](specs/002-voice-entries/spec.md)) y
-trazabilidad y calidad del registro ([spec 003](specs/003-traceability-voice-quality/spec.md)).
+Registro de movimientos por voz ([spec 002](specs/002-voice-entries/spec.md)),
+trazabilidad y calidad del registro ([spec 003](specs/003-traceability-voice-quality/spec.md))
+y despliegue a producción para usuarios invitados
+([spec 004](specs/004-production-deploy/spec.md)).
+
+### Added (004)
+
+- **Producción en GCP**: un solo servicio Cloud Run sirve la app y la API por HTTPS desde la
+  misma dirección, con base Neon, secretos en Secret Manager y Terraform en `infra/`. Para
+  desplegar: `infra/deploy.sh`, que migra la base antes de publicar y no despliega si la
+  migración falla ([infra/README.md](infra/README.md)).
+- **Registro solo por invitación**: un email que no está en la lista ve "El registro es solo
+  por invitación". Fuera de producción, sin lista, el registro sigue abierto.
+- **Autorización de datos (Ley 1581)**: el registro pide marcar una casilla, sin marcar por
+  defecto, y guarda la fecha y la versión de la política aceptada.
+- **Política de Tratamiento de Datos** pública en `/privacidad`: responsable, finalidades,
+  derechos y plazos, proveedores y países, retención.
+- Comandos de operador para los derechos del titular: exportar datos, eliminar la cuenta,
+  contraseña temporal (`python -m finanzas.ops.users`).
+- Copias diarias de la base con alerta si fallan, logs con 90 días de retención y alerta de
+  presupuesto.
+
+### Changed (004)
+
+- **Incompatible**: `POST /auth/register` exige `accepted_policy_version`. Se mantiene en
+  `/api/v1` por la excepción de la constitución 1.1.0 (IV): el único cliente es la app,
+  desplegada en la misma imagen.
+- La imagen del backend ya no migra al arrancar: lo hace `docker compose` (`command:`) en
+  local y un job en producción.
+
+### Security (004)
+
+- En producción la app **no arranca** si la configuración es insegura: cookie sin `Secure`,
+  clave de notas de voz débil, orígenes `http://` o locales, sin lista de invitados, SQLite,
+  sin responsable de datos o sin key de OpenAI. El error nombra las variables sin mostrar sus
+  valores.
+- El límite de intentos de login usa la IP real del cliente detrás del proxy, contando desde
+  la derecha de `X-Forwarded-For`. Una IP inventada en la solicitud no lo evade.
+- Encabezados de seguridad propios para la app (CSP sin `unsafe-inline`, micrófono solo en el
+  propio sitio) y HSTS en producción.
 
 ### Security
 

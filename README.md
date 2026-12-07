@@ -82,6 +82,19 @@ costo de un modelo, agrégalo en *Settings › Models*. Nada sensible (montos, d
 nombres de cuenta, emails, transcripciones) llega a logs ni trazas; ambos se conservan unos 90
 días. Escenarios completos: [specs/003-traceability-voice-quality/quickstart.md](specs/003-traceability-voice-quality/quickstart.md).
 
+## Producción
+
+La app corre en GCP (Cloud Run + Neon), con Terraform en `infra/`. Guía completa (bootstrap,
+secretos, deploy y rollback, invitados, copias, diagnóstico, costos y procedimientos del
+titular): [infra/README.md](infra/README.md).
+
+```bash
+PROJECT_ID=finanzas-prod-XXXXXX infra/deploy.sh   # desde main limpio: build → migración → deploy
+```
+
+En producción, para depurar un reporte, usa Cloud Logging en lugar de `docker compose logs`:
+`gcloud logging read 'jsonPayload.ref="7K3F-9QXA"'` (infra/README.md › Diagnóstico).
+
 ## Operación y documentación
 
 - Backup / restauración de la base: `backend/scripts/backup.sh backup|restore ARCHIVO`
@@ -97,3 +110,4 @@ días. Escenarios completos: [specs/003-traceability-voice-quality/quickstart.md
 | 001 | Registro de transacciones y saldos por cuenta | [specs/001-account-transactions](specs/001-account-transactions/spec.md) |
 | 002 | Registro de movimientos por voz | [specs/002-voice-entries](specs/002-voice-entries/spec.md) |
 | 003 | Trazabilidad, depuración y calidad del registro | [specs/003-traceability-voice-quality](specs/003-traceability-voice-quality/spec.md) |
+| 004 | Despliegue a producción para usuarios invitados | [specs/004-production-deploy](specs/004-production-deploy/spec.md) |

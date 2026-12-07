@@ -231,9 +231,9 @@ separado.
 
 ## Phase 10: Polish & Cross-Cutting Concerns
 
-- [ ] T069 [P] Crear docs/adr/0006-infra-como-codigo-y-servicio-unico.md (Terraform en el mismo repo, servicio único API+SPA, migraciones en job, Phoenix Cloud; alternativas descartadas: repo aparte, LB, Firebase Hosting) y enlazarlo en docs/adr/README.md
-- [ ] T070 [P] Actualizar docs/adr/0004-cloud-gcp.md (estado: desplegado; región `us-east1`/`aws-us-east-1`; Phoenix Cloud) y marcar en docs/adr/0005-proteccion-datos.md los ítems cumplidos (autorización, política, derechos por procedimiento, transmisión con DPA, HTTPS)
-- [ ] T071 [P] Actualizar CHANGELOG.md (versión nueva: producción, registro por invitación, autorización y política, cambio incompatible en `POST /auth/register` bajo la excepción de la constitución 1.1.0 (IV)) y README.md (sección Producción con enlace a infra/README.md; "Depurar un reporte" con la variante de Cloud Logging)
+- [X] T069 [P] Crear docs/adr/0006-infra-como-codigo-y-servicio-unico.md (Terraform en el mismo repo, servicio único API+SPA, migraciones en job, Phoenix Cloud; alternativas descartadas: repo aparte, LB, Firebase Hosting) y enlazarlo en docs/adr/README.md
+- [X] T070 [P] Actualizar docs/adr/0004-cloud-gcp.md (estado: desplegado; región `us-east1`/`aws-us-east-1`; Phoenix Cloud) y marcar en docs/adr/0005-proteccion-datos.md los ítems cumplidos (autorización, política, derechos por procedimiento, transmisión con DPA, HTTPS)
+- [X] T071 [P] Actualizar CHANGELOG.md (versión nueva: producción, registro por invitación, autorización y política, cambio incompatible en `POST /auth/register` bajo la excepción de la constitución 1.1.0 (IV)) y README.md (sección Producción con enlace a infra/README.md; "Depurar un reporte" con la variante de Cloud Logging)
 - [ ] T072 Correr la suite completa (backend con cobertura ≥ 80 % y dominio ≥ 90 %, mypy, ruff, pip-audit; frontend lint, typecheck, test, build, audit; e2e) y `terraform fmt -check`/`validate` (quickstart L1, L5); abrir el PR con el checklist de cumplimiento de la constitución 1.1.0 en la descripción (incluye la excepción de IV y las justificaciones de Complexity Tracking)
 - [ ] T073 [manual] Invitar a los 2 usuarios (agregar emails al secreto) y ejecutar quickstart V8 completo con los 3 usuarios; anotar SC-001 y SC-002 en quickstart.md › Resultados
 
