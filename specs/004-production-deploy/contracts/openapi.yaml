@@ -1,0 +1,144 @@
+openapi: 3.1.0
+info:
+  title: Finanzas API — 004 despliegue a producción
+  version: 1.3.0
+  description: |
+    Delta de contrato de la feature 004 sobre specs/001, 002 y 003 (mismas convenciones:
+    RFC 9457 con `code` y `reference`, cookie de sesión, X-CSRF-Token en métodos mutantes
+    autenticados).
+
+    Cambio incompatible acotado: `POST /auth/register` exige `accepted_policy_version`. Queda
+    en /api/v1 por la excepción de la constitución 1.1.0 (IV): el único consumidor es el
+    frontend del monorepo, desplegado en la misma imagen. Se documenta aquí y en CHANGELOG.
+servers:
+  - url: /api/v1
+
+paths:
+  /auth/register:
+    post:
+      summary: (001) + invitación y autorización de tratamiento de datos
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Registration'
+      responses:
+        '201':
+          description: Usuario creado con su autorización registrada (versión + fecha)
+        '403':
+          description: |
+            `registration_invite_only`: el email no está en la lista de invitados (solo cuando
+            la lista está configurada). No revela si el email ya tiene cuenta.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: |
+            `duplicate_email` (001) o `policy_version_outdated`: la versión aceptada no es la
+            vigente; el cliente debe volver a mostrar la política.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Validación (incluye `accepted_policy_version` ausente o vacío)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /legal/data-policy:
+    get:
+      summary: Política de Tratamiento de Datos vigente (pública)
+      description: Sin sesión (público por diseño). Fuente única de texto y versión (FR-016, FR-017).
+      security: []
+      responses:
+        '200':
+          description: Política vigente
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: public, max-age=300
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataPolicy'
+
+components:
+  schemas:
+    Registration:
+      type: object
+      required: [email, password, accepted_policy_version]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 12
+        timezone:
+          type: [string, 'null']
+          maxLength: 64
+        accepted_policy_version:
+          type: string
+          minLength: 1
+          maxLength: 32
+          description: Versión de la política que la persona leyó y autorizó (casilla no premarcada).
+
+    DataPolicy:
+      type: object
+      required: [version, effective_date, controller, processors, sections]
+      properties:
+        version:
+          type: string
+          example: '1.0'
+        effective_date:
+          type: string
+          format: date
+        controller:
+          type: object
+          required: [name, contact]
+          properties:
+            name:
+              type: string
+            contact:
+              type: string
+        processors:
+          type: array
+          items:
+            type: object
+            required: [name, purpose, country]
+            properties:
+              name:
+                type: string
+              purpose:
+                type: string
+              country:
+                type: string
+        sections:
+          type: array
+          items:
+            type: object
+            required: [id, title, paragraphs]
+            properties:
+              id:
+                type: string
+                enum: [responsable, finalidades, datos, voz, derechos, encargados, retencion, seguridad, cambios]
+              title:
+                type: string
+              paragraphs:
+                type: array
+                items:
+                  type: string
+
+    Problem:
+      description: RFC 9457 (ver 001/003); `code` nuevos en 004
+      type: object
+      properties:
+        code:
+          type: string
+          enum: [registration_invite_only, policy_version_outdated]
