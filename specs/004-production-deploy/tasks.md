@@ -36,10 +36,10 @@ separado.
 **Purpose**: esqueleto de `infra/`, verificación de supuestos de proveedores y CI.
 
 - [ ] T001 Verificar y anotar en research.md (sección nueva "Verificación 2026-12") con fecha y fuente: precios y free tier vigentes de Cloud Run, Secret Manager, Artifact Registry, Cloud Scheduler, Cloud Logging y Neon; retención y límites del free tier de Phoenix Cloud y su header de autenticación OTLP (research.md › R17, R18); soporte de domain mappings en `us-east1` (R4); que EE.UU. sigue en la lista de países adecuados de la SIC (R19). Si algo invalida una decisión, actualizar research.md y plan.md antes de seguir
-- [ ] T002 [P] Crear esqueleto Terraform en infra/terraform/: `versions.tf` (terraform ≥ 1.9, `hashicorp/google` con versión fija), `providers.tf`, `backend.tf` (GCS, bucket y prefijo por `-backend-config`), `variables.tf` (project_id, region=`us-east1`, owner_email, public_origin, data_controller_name, data_controller_contact) y `terraform.tfvars.example`; agregar `*.tfvars`, `.terraform/` y `*.tfstate*` a .gitignore (research.md › R1)
-- [ ] T003 [P] Crear infra/terraform/apis.tf con `google_project_service` para run, artifactregistry, secretmanager, cloudbuild, cloudscheduler, monitoring, logging, billingbudgets, iam (research.md › R1)
-- [ ] T004 [P] Agregar job `infra` a .github/workflows/ci.yml (`hashicorp/setup-terraform`, `terraform fmt -check -recursive` y `terraform init -backend=false && terraform validate` en infra/terraform) y hook `terraform_fmt` en .pre-commit-config.yaml (plan.md › Constitution Check VI)
-- [ ] T005 [P] Crear infra/README.md con secciones vacías a completar en cada historia: Bootstrap, Secretos (incluye rotación: agregar versión → desplegar → verificar → `gcloud secrets versions destroy` de la anterior; research.md › R8), Deploy y rollback, Carga inicial, Procedimientos del titular, Copias y restauración, Diagnóstico, Costos, DPA de proveedores
+- [X] T002 [P] Crear esqueleto Terraform en infra/terraform/: `versions.tf` (terraform ≥ 1.9, `hashicorp/google` con versión fija), `providers.tf`, `backend.tf` (GCS, bucket y prefijo por `-backend-config`), `variables.tf` (project_id, region=`us-east1`, owner_email, public_origin, data_controller_name, data_controller_contact) y `terraform.tfvars.example`; agregar `*.tfvars`, `.terraform/` y `*.tfstate*` a .gitignore (research.md › R1)
+- [X] T003 [P] Crear infra/terraform/apis.tf con `google_project_service` para run, artifactregistry, secretmanager, cloudbuild, cloudscheduler, monitoring, logging, billingbudgets, iam (research.md › R1)
+- [X] T004 [P] Agregar job `infra` a .github/workflows/ci.yml (`hashicorp/setup-terraform`, `terraform fmt -check -recursive` y `terraform init -backend=false && terraform validate` en infra/terraform) y hook `terraform_fmt` en .pre-commit-config.yaml (plan.md › Constitution Check VI)
+- [X] T005 [P] Crear infra/README.md con secciones vacías a completar en cada historia: Bootstrap, Secretos (incluye rotación: agregar versión → desplegar → verificar → `gcloud secrets versions destroy` de la anterior; research.md › R8), Deploy y rollback, Carga inicial, Procedimientos del titular, Copias y restauración, Diagnóstico, Costos, DPA de proveedores
 
 ---
 
@@ -49,9 +49,9 @@ separado.
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T006 Test en backend/tests/unit/test_settings.py (crear o ampliar): defaults de las variables nuevas de data-model.md › Settings (`invited_emails` vacío, `trusted_proxy_hops`=0, `static_dir` None, `data_controller_name`/`_contact` de desarrollo, `otel_headers` None) y que `invited_emails` se normaliza con `normalize_email` y se deduplica (data-model.md › Invitación). Ver fallar
-- [ ] T007 Agregar a backend/src/finanzas/config.py las variables de data-model.md › Settings (FINANZAS_INVITED_EMAILS, FINANZAS_TRUSTED_PROXY_HOPS, FINANZAS_STATIC_DIR, FINANZAS_DATA_CONTROLLER_NAME, FINANZAS_DATA_CONTROLLER_CONTACT, FINANZAS_OTEL_HEADERS), con la normalización de data-model.md › Invitación (`invited_emails: frozenset[str]`; `otel_headers: SecretStr | None`) y a backend/.env.example con comentarios; T006 en verde
-- [ ] T008 Quitar `alembic upgrade head` del `CMD` de backend/Dockerfile (solo sirve) y moverlo a `command:` del servicio `backend` en docker-compose.yml (`sh -c "alembic upgrade head && fastapi run …"`); verificar quickstart L4 (research.md › R6)
+- [X] T006 Test en backend/tests/unit/test_settings.py (crear o ampliar): defaults de las variables nuevas de data-model.md › Settings (`invited_emails` vacío, `trusted_proxy_hops`=0, `static_dir` None, `data_controller_name`/`_contact` de desarrollo, `otel_headers` None) y que `invited_emails` se normaliza con `normalize_email` y se deduplica (data-model.md › Invitación). Ver fallar
+- [X] T007 Agregar a backend/src/finanzas/config.py las variables de data-model.md › Settings (FINANZAS_INVITED_EMAILS, FINANZAS_TRUSTED_PROXY_HOPS, FINANZAS_STATIC_DIR, FINANZAS_DATA_CONTROLLER_NAME, FINANZAS_DATA_CONTROLLER_CONTACT, FINANZAS_OTEL_HEADERS), con la normalización de data-model.md › Invitación (`invited_emails: frozenset[str]`; `otel_headers: SecretStr | None`) y a backend/.env.example con comentarios; T006 en verde
+- [X] T008 Quitar `alembic upgrade head` del `CMD` de backend/Dockerfile (solo sirve) y moverlo a `command:` del servicio `backend` en docker-compose.yml (`sh -c "alembic upgrade head && fastapi run …"`); verificar quickstart L4 (research.md › R6)
 
 **Checkpoint**: configuración extendida, flujo local intacto.
 
