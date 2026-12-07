@@ -171,11 +171,11 @@ separado.
 
 ### Tests for User Story 7 ⚠️
 
-- [ ] T051 [P] [US7] Tests en backend/tests/unit/api/test_client_ip.py: hops=0 → `request.client.host` aunque haya XFF; hops=1 con `XFF: "1.2.3.4, 9.9.9.9"` → `9.9.9.9`; hops=2 → `1.2.3.4`; menos entradas que hops o XFF vacío/malformado → `request.client.host`; espacios recortados. Test de integración en backend/tests/integration/api/test_auth_api.py (ampliar): con hops=1, dos IPs distintas a la derecha tienen contadores separados y cambiar la entrada izquierda no reinicia el contador (research.md › R10). Ver fallar
+- [X] T051 [P] [US7] Tests en backend/tests/unit/api/test_client_ip.py: hops=0 → `request.client.host` aunque haya XFF; hops=1 con `XFF: "1.2.3.4, 9.9.9.9"` → `9.9.9.9`; hops=2 → `1.2.3.4`; menos entradas que hops o XFF vacío/malformado → `request.client.host`; espacios recortados. Test de integración en backend/tests/integration/api/test_auth_api.py (ampliar): con hops=1, dos IPs distintas a la derecha tienen contadores separados y cambiar la entrada izquierda no reinicia el contador (research.md › R10). Ver fallar
 
 ### Implementation for User Story 7
 
-- [ ] T052 [US7] Crear backend/src/finanzas/api/client_ip.py y usarlo en backend/src/finanzas/api/routes/auth.py (login) con `settings.trusted_proxy_hops`; T051 en verde
+- [X] T052 [US7] Crear backend/src/finanzas/api/client_ip.py y usarlo en backend/src/finanzas/api/routes/auth.py (login) con `settings.trusted_proxy_hops`; T051 en verde
 - [ ] T053 [US7] [manual] Ejecutar quickstart V7 en producción; si Cloud Run agrega más de una entrada, ajustar `TRUSTED_PROXY_HOPS` en infra/terraform/run.tf y anotar el resultado en research.md › R10
 
 **Checkpoint**: límite de login correcto detrás del proxy.

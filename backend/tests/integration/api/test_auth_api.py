@@ -1,5 +1,7 @@
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from finanzas.config import Settings
 from tests.helpers import API, DEFAULT_PASSWORD, assert_problem, login, register, registration_body
 
 PROBLEM_JSON = "application/problem+json"
@@ -126,3 +128,35 @@ class TestSession:
         response = client.post(f"{API}/auth/logout")
         assert response.status_code == 204
         assert client.get(f"{API}/me").status_code == 401
+
+
+class TestLoginRateLimitBehindProxy:
+    """spec 004 US7: with one trusted proxy hop, the limit is per real client."""
+
+    @staticmethod
+    def _attempt(client: TestClient, forwarded_for: str) -> int:
+        return client.post(
+            f"{API}/auth/login",
+            json={"email": "ana@example.com", "password": "wrong-password-123"},
+            headers={"X-Forwarded-For": forwarded_for},
+        ).status_code
+
+    def test_two_clients_have_separate_counters(
+        self, app: FastAPI, client: TestClient, settings: Settings
+    ) -> None:
+        app.state.settings = settings.model_copy(update={"trusted_proxy_hops": 1})
+        register(client)
+
+        assert [self._attempt(client, "1.1.1.1") for _ in range(6)][-1] == 429
+        assert self._attempt(client, "2.2.2.2") == 401
+
+    def test_spoofing_the_left_entry_does_not_reset_the_counter(
+        self, app: FastAPI, client: TestClient, settings: Settings
+    ) -> None:
+        app.state.settings = settings.model_copy(update={"trusted_proxy_hops": 1})
+        register(client)
+
+        for _ in range(5):
+            self._attempt(client, "1.1.1.1")
+
+        assert self._attempt(client, "8.8.8.8, 1.1.1.1") == 429
