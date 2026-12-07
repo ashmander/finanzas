@@ -10,6 +10,7 @@ The URL defaults to FINANZAS_DATABASE_URL (same settings as the app).
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import sqlite3
 import subprocess
@@ -29,10 +30,18 @@ def _sqlite_path(url: str) -> Path:
     return Path(database)
 
 
-def _libpq_url(url: str) -> str:
-    """postgresql+psycopg://… → postgresql://… (what pg_dump understands)."""
+def _libpq_target(url: str) -> tuple[str, dict[str, str]]:
+    """postgresql+psycopg://… → postgresql://… without the password, plus the env for pg tools.
+
+    The password goes in PGPASSWORD, never in argv: a failing subprocess prints its argv
+    (CalledProcessError), and that would end up in the job's logs.
+    """
     parsed = make_url(url).set(drivername="postgresql")
-    return parsed.render_as_string(hide_password=False)
+    env = dict(os.environ)
+    if parsed.password is not None:
+        env["PGPASSWORD"] = str(parsed.password)
+        parsed = parsed.set(password=None)
+    return parsed.render_as_string(hide_password=False), env
 
 
 def _require(tool: str) -> str:
@@ -57,9 +66,11 @@ def backup(url: str, destination: Path) -> None:
         destination.unlink(missing_ok=True)
         _sqlite_copy(source, destination)
         return
+    target, env = _libpq_target(url)
     subprocess.run(  # noqa: S603 - fixed tool, no shell
-        [_require("pg_dump"), "--format=custom", f"--file={destination}", _libpq_url(url)],
+        [_require("pg_dump"), "--format=custom", f"--file={destination}", target],
         check=True,
+        env=env,
     )
 
 
@@ -73,16 +84,18 @@ def restore(url: str, source: Path) -> None:
             Path(f"{target}{suffix}").unlink(missing_ok=True)
         _sqlite_copy(source, target)
         return
+    dbname, env = _libpq_target(url)
     subprocess.run(  # noqa: S603 - fixed tool, no shell
         [
             _require("pg_restore"),
             "--clean",
             "--if-exists",
             "--no-owner",
-            f"--dbname={_libpq_url(url)}",
+            f"--dbname={dbname}",
             str(source),
         ],
         check=True,
+        env=env,
     )
 
 

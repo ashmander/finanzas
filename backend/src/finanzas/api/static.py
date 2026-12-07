@@ -40,7 +40,10 @@ def install_spa(app: FastAPI, static_dir: str) -> None:
 def _existing_file(root: Path, path: str) -> Path | None:
     if not path:
         return None
-    candidate = (root / path).resolve()
-    if not candidate.is_relative_to(root) or not candidate.is_file():
+    try:
+        candidate = (root / path).resolve()
+        if not candidate.is_relative_to(root) or not candidate.is_file():
+            return None
+    except (OSError, ValueError):  # e.g. a NUL byte in the path
         return None
     return candidate

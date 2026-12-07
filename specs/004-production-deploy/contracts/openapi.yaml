@@ -68,7 +68,7 @@ paths:
             Cache-Control:
               schema:
                 type: string
-                example: public, max-age=300
+                example: no-cache
           content:
             application/json:
               schema:

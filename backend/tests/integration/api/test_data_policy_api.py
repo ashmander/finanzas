@@ -26,7 +26,7 @@ def test_policy_is_public_and_complete(client: TestClient, settings: Settings) -
     response = client.get(f"{API}/legal/data-policy")  # no session
 
     assert response.status_code == 200
-    assert response.headers["cache-control"] == "public, max-age=300"
+    assert response.headers["cache-control"] == "no-cache"
     policy = response.json()
     assert policy["version"] == CURRENT_POLICY_VERSION
     assert policy["effective_date"]

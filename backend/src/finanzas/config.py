@@ -107,10 +107,7 @@ def _unsafe_production_settings(settings: Settings) -> set[str]:
     failing: set[str] = set()
     if not settings.cookie_secure:
         failing.add("FINANZAS_COOKIE_SECURE")
-    note_secret = (
-        settings.voice_note_secret.get_secret_value().strip() if settings.voice_note_secret else ""
-    )
-    if len(note_secret) < MIN_SECRET_LENGTH:
+    if len(_secret_text(settings.voice_note_secret)) < MIN_SECRET_LENGTH:
         failing.add("FINANZAS_VOICE_NOTE_SECRET")
     if not settings.cors_origins or not all(_is_public_https(o) for o in settings.cors_origins):
         failing.add("FINANZAS_CORS_ORIGINS")
@@ -123,9 +120,7 @@ def _unsafe_production_settings(settings: Settings) -> set[str]:
     if settings.data_controller_contact.strip() in {"", _DEV_CONTROLLER_CONTACT}:
         failing.add("FINANZAS_DATA_CONTROLLER_CONTACT")
     uses_openai = "openai" in {settings.stt_provider, settings.llm_provider}
-    if uses_openai and not (
-        settings.openai_api_key and settings.openai_api_key.get_secret_value().strip()
-    ):
+    if uses_openai and not _secret_text(settings.openai_api_key):
         failing.add("FINANZAS_OPENAI_API_KEY")
     return failing
 
