@@ -65,7 +65,7 @@ export function AccountHistoryPage() {
         )}
       </div>
       {accountQuery.isError && !(accountQuery.error instanceof ApiError) && (
-        <ProblemAlert message="No se pudo cargar la cuenta." />
+        <ProblemAlert message="No se pudo cargar la cuenta." error={accountQuery.error} />
       )}
       <DateFilter />
       <BalanceAsOf accountId={accountId} />
@@ -177,7 +177,9 @@ function BalanceAsOf({ accountId }: { accountId: string }) {
           />
         </p>
       )}
-      {balance.isError && <ProblemAlert message="No se pudo consultar el saldo." />}
+      {balance.isError && (
+        <ProblemAlert message="No se pudo consultar el saldo." error={balance.error} />
+      )}
     </form>
   )
 }
@@ -212,7 +214,7 @@ function Ledger({ accountId }: { accountId: string }) {
   }
   if (ledger.isError) {
     return ledger.error instanceof ApiError && ledger.error.status === 404 ? null : (
-      <ProblemAlert message="No se pudieron cargar los movimientos." />
+      <ProblemAlert message="No se pudieron cargar los movimientos." error={ledger.error} />
     )
   }
 

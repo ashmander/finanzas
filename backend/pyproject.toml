@@ -71,6 +71,7 @@ exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "\\.\\.\\."]
 
 [dependency-groups]
 dev = [
+    "arize-phoenix-client>=3.8.0",
     "httpx>=0.29.0",
     "hypothesis>=6.170.27",
     "mypy>=2.4.1",

@@ -26,6 +26,13 @@ export function voiceErrorMessage(error: unknown): string {
   return 'No se pudo procesar la nota. Inténtalo de nuevo.'
 }
 
+/** spec 003 US5: recordings that are never sent. */
+export const NO_VOICE_MESSAGE = 'No escuché nada'
+export const NO_VOICE_HINT = 'Habla cerca del micrófono durante al menos un segundo.'
+export const LIMIT_REACHED_MESSAGE = 'Llegaste al límite de 15 s'
+export const LIMIT_REACHED_HINT =
+  '¿Envías lo que grabaste o lo descartas y grabas una nota más corta?'
+
 export const MICROPHONE_DENIED_MESSAGE =
   'Necesitamos permiso del micrófono para grabar. Habilítalo en la configuración del navegador.'
 export const MICROPHONE_UNSUPPORTED_MESSAGE =

@@ -16,6 +16,7 @@ from finanzas.domain.errors import AuthenticationError
 from finanzas.domain.ports import Clock
 from finanzas.domain.users import Session, User
 from finanzas.infrastructure.db import SqlAlchemyUnitOfWork
+from finanzas.infrastructure.logging import bind_request_user
 from finanzas.infrastructure.security import Argon2PasswordHasher, SecureTokenService
 
 SESSION_COOKIE = "session"
@@ -70,6 +71,11 @@ def get_current_session(request: Request, auth: AuthServiceDep) -> CurrentSessio
     if not token:
         raise AuthenticationError
     user, session = auth.authenticate(token)
+    # Pseudonymous id for the request log line and root span (spec 003 FR-003). Never the
+    # e-mail. request.state is read by the middleware; bind_request_user serves the other log
+    # lines (this sync dependency runs on a copy of the context: contextvars would be lost).
+    request.state.user_id = str(user.id)
+    bind_request_user(str(user.id))
     if request.method not in _SAFE_METHODS:
         sent = request.headers.get(CSRF_HEADER, "")
         if not secrets.compare_digest(sent.encode(), session.csrf_token.encode()):

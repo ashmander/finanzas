@@ -9,15 +9,40 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Path, Request, Response, UploadFile
+from fastapi.exceptions import RequestValidationError
+from opentelemetry.trace import Link
+from opentelemetry.util.types import AttributeValue
 
 from finanzas.api.deps import ClockDep, CurrentUserDep, SettingsDep, UowDep
 from finanzas.api.rate_limit import FixedWindowRateLimiter
-from finanzas.api.schemas import Problem, VoiceDraftOut, VoiceDraftResultOut, VoiceQuotaOut
-from finanzas.application.voice import VoiceDraftService, VoiceLimits, VoiceQuota
-from finanzas.domain.errors import DomainError
+from finanzas.api.schemas import (
+    NOTE_ID_PATTERN,
+    Problem,
+    VoiceDraftOut,
+    VoiceDraftOutcomeIn,
+    VoiceDraftResultOut,
+    VoiceQuotaOut,
+)
+from finanzas.application.voice import (
+    VoiceDraftResult,
+    VoiceDraftService,
+    VoiceLimits,
+    VoiceQuota,
+    base_mime_type,
+)
+from finanzas.domain.errors import AudioUnintelligibleError, DomainError
 from finanzas.domain.ports import EntryInterpreter, SpeechToText
-from finanzas.infrastructure.tracing import voice_span
+from finanzas.domain.voice import VoiceDraft, VoiceDraftKind
+from finanzas.infrastructure.logging import get_logger
+from finanzas.infrastructure.tracing import (
+    CORRECTABLE_FIELDS,
+    browser_family,
+    current_note_id,
+    duration_bucket,
+    parse_note_id,
+    span,
+)
 
 router = APIRouter(tags=["voice"])
 
@@ -78,33 +103,125 @@ def create_voice_draft(
 
     # Read at most one byte over the limit: enough to reject without holding more.
     data = audio.file.read(settings.voice_max_bytes + 1)
-    with voice_span("voice.draft", audio_bytes=len(data), audio_ms=duration_ms) as span:
+    browser, mobile = browser_family(request.headers.get("user-agent", ""))
+    with span(
+        "voice.draft",
+        {
+            "openinference.span.kind": "CHAIN",
+            "audio.bytes": len(data),
+            "audio.mime": base_mime_type(audio.content_type or ""),
+            "audio.duration_bucket": duration_bucket(duration_ms),
+            "client.browser": browser,
+            "client.mobile": mobile,
+        },
+    ) as current:
+        note_id = current_note_id()
+        current.set({"voice.note_id": note_id})
         try:
             result = voice.create_draft(
                 user, audio=data, mime_type=audio.content_type or "", duration_ms=duration_ms
             )
         except DomainError as exc:
-            span.set(outcome="error", error_code=exc.code)
+            silence = isinstance(exc, AudioUnintelligibleError)
+            current.set({"voice.result": "silence" if silence else "error", "error.code": exc.code})
             raise
-        draft = result.draft
-        if draft.kind is None:
-            outcome = "unsupported"
-        elif draft.confirmable:
-            outcome = "draft"
-        else:
-            outcome = "clarification"
-        span.set(
-            outcome=outcome,
-            kind=draft.kind.value if draft.kind else None,
-            missing_count=len(draft.missing_fields),
-            notice_count=len(draft.notices),
-        )
+        current.set(_draft_attributes(result))
 
     return VoiceDraftResultOut(
         transcript=result.transcript,
-        draft=VoiceDraftOut.from_draft(draft),
+        draft=VoiceDraftOut.from_draft(result.draft),
         quota=_quota_out(result.quota),
+        note_id=note_id,
     )
+
+
+def _draft_attributes(result: VoiceDraftResult) -> dict[str, AttributeValue | None]:
+    """What was detected and interpreted, without any content (data-model.md › voice.draft)."""
+    draft = result.draft
+    if draft.kind is None:
+        outcome = "unsupported"
+    elif draft.confirmable:
+        outcome = "draft"
+    else:
+        outcome = "clarification"
+    attributes: dict[str, AttributeValue | None] = {
+        "voice.result": outcome,
+        "draft.kind": draft.kind.value if draft.kind else None,
+        "draft.notice_count": len(draft.notices),
+        "context.accounts": result.context_accounts,
+        "context.categories": result.context_categories,
+        "transcript.words": len(result.transcript.split()),
+    }
+    if draft.kind is not None:
+        attributes |= _resolution(draft)
+    return attributes
+
+
+def _resolution(draft: VoiceDraft) -> dict[str, AttributeValue | None]:
+    if draft.kind is VoiceDraftKind.TRANSFER:
+        fields = {
+            "from_account": draft.from_account_id,
+            "to_account": draft.to_account_id,
+            "amount": draft.amount,
+            "description": draft.description,
+        }
+        return {
+            "draft.null_fields": [name for name, value in fields.items() if value is None],
+            "draft.account_resolved": None not in (draft.from_account_id, draft.to_account_id),
+        }
+    fields = {
+        "account": draft.account_id,
+        "amount": draft.amount,
+        "description": draft.description,
+        "category": draft.category_id,
+    }
+    return {
+        "draft.null_fields": [name for name, value in fields.items() if value is None],
+        "draft.account_resolved": draft.account_id is not None,
+        "draft.category_resolved": draft.category_id is not None,
+    }
+
+
+@router.post(
+    "/voice-drafts/{note_id}/outcome",
+    status_code=204,
+    summary="Registrar si el borrador de voz se confirmó o descartó (spec 003 FR-012)",
+    responses={400: _problem, 401: _problem, 403: _problem, 422: _problem, 429: _problem},
+)
+def record_voice_outcome(
+    request: Request,
+    user: CurrentUserDep,
+    body: VoiceDraftOutcomeIn,
+    note_id: Annotated[str, Path(pattern=NOTE_ID_PATTERN)],
+) -> Response:
+    """Telemetry only: no value is received, nothing is persisted, the quota is unchanged."""
+    note = parse_note_id(note_id)
+    if note is None:  # the pattern allows an all-zero id, which is not a valid span
+        raise RequestValidationError(
+            [{"loc": ("path", "note_id"), "msg": "Invalid note id", "type": "value_error"}]
+        )
+    limiter: FixedWindowRateLimiter = request.app.state.voice_outcome_limiter
+    limiter.hit(str(user.id))
+
+    corrected = set(body.corrected_fields)
+    with span(
+        "voice.outcome",
+        {
+            "voice.note_id": note_id,
+            "user.id": str(user.id),
+            "voice.decision": body.outcome,
+            "corrected.count": len(corrected),
+            **{f"corrected.{name}": name in corrected for name in CORRECTABLE_FIELDS},
+        },
+        links=[Link(note)],
+    ):
+        get_logger("finanzas.voice").info(
+            "voice_outcome",
+            note_id=note_id,
+            decision=body.outcome,
+            corrected_fields=sorted(corrected),
+        )
+    return Response(status_code=204)
 
 
 @router.get(

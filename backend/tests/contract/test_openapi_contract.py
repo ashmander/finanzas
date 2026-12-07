@@ -102,3 +102,42 @@ def test_voice_implementation_matches_contract(
         headers={"X-CSRF-Token": voice_credentials["csrf"]},
         excluded_checks=[schemathesis.checks.positive_data_acceptance],
     )
+
+
+# --- spec 003 delta (specs/003-traceability-voice-quality/contracts/openapi.yaml) --------------
+
+TRACE_CONTRACT = REPO / "specs/003-traceability-voice-quality/contracts/openapi.yaml"
+
+
+@pytest.fixture
+def trace_contract_schema(app: FastAPI) -> Any:
+    schema = schemathesis.openapi.from_path(TRACE_CONTRACT)
+    schema.app = app
+    return schema
+
+
+trace_schema = schemathesis.pytest.from_fixture("trace_contract_schema").include(
+    path_regex=r"^/voice-drafts/\{note_id\}/outcome$"
+)
+
+
+@trace_schema.parametrize()
+@settings(max_examples=25, deadline=None, suppress_health_check=list(HealthCheck))
+def test_voice_outcome_matches_contract(
+    case: Case[Any], session_credentials: dict[str, Any]
+) -> None:
+    drops_session = case.cookies is not None and "session" not in case.cookies
+    case.call_and_validate(
+        base_url=f"http://testserver{API}",
+        cookies=None if drops_session else session_credentials["cookies"],
+        headers={"X-CSRF-Token": session_credentials["csrf"]},
+        excluded_checks=[schemathesis.checks.positive_data_acceptance],
+    )
+
+
+def test_every_problem_carries_the_reference_header_and_field(client: TestClient) -> None:
+    """003 contract: Problem.reference and X-Request-ID on every error response."""
+    response = client.get(f"{API}/accounts", headers={"X-Request-ID": "7K3F-9QXA"})
+    assert response.status_code == 401
+    assert response.headers["x-request-id"] == "7K3F-9QXA"
+    assert response.json()["reference"] == "7K3F-9QXA"

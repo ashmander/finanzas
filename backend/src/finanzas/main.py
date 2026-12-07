@@ -27,7 +27,7 @@ from finanzas.infrastructure.ai.factory import build_entry_interpreter, build_sp
 from finanzas.infrastructure.db import create_db_engine, create_session_factory
 from finanzas.infrastructure.logging import configure_logging, request_context_middleware
 from finanzas.infrastructure.security import SystemClock
-from finanzas.infrastructure.tracing import setup_tracing
+from finanzas.infrastructure.tracing import instrument_engine, setup_tracing
 
 API_PREFIX = "/api/v1"
 _DOCS_PATHS = (f"{API_PREFIX}/docs", f"{API_PREFIX}/redoc")
@@ -97,6 +97,7 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
     )
 
     engine = create_db_engine(settings.database_url)
+    instrument_engine(engine)
     app.state.settings = settings
     app.state.clock = clock
     app.state.engine = engine
@@ -109,6 +110,11 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
 
     app.state.voice_limiter = FixedWindowRateLimiter(
         max_attempts=settings.voice_per_minute, window=timedelta(minutes=1), now=clock.now
+    )
+    # Draft outcomes are telemetry (spec 003 R7): their own, generous limit, so reporting an
+    # outcome never uses up the 3-notes-per-minute budget.
+    app.state.voice_outcome_limiter = FixedWindowRateLimiter(
+        max_attempts=30, window=timedelta(minutes=1), now=clock.now
     )
     app.state.speech_to_text = build_speech_to_text(settings)
     app.state.entry_interpreter = build_entry_interpreter(settings)

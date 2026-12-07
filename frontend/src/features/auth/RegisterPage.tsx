@@ -59,6 +59,7 @@ export function RegisterPage() {
       <form noValidate onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-4">
         <ProblemAlert
           message={registerMutation.isError ? registerErrorMessage(registerMutation.error) : null}
+          error={registerMutation.error}
         />
         <FormField id="email" label="Email" error={errors.email?.message}>
           <Input

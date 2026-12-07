@@ -39,7 +39,13 @@ from finanzas.domain.voice import (
 HERE = Path(__file__).parent
 CASES = HERE / "cases.yaml"
 RESULTS = HERE / "results"
-GOAL = 27  # SC-003: at least 27 of 30
+GOAL = 27  # spec 002 SC-003: at least 27 of the 30 original cases
+GROUP_GOAL = 0.9  # spec 003 SC-007: at least 90 % of each new group
+GROUPS = {
+    "third_party": "Transferencias a terceros (spec 003)",
+    "similar_name": "Nombres parecidos (spec 003)",
+    "real_notes": "Notas reales 2026-12-07 (migración de STT)",
+}
 
 Interpret = Callable[[str, InterpretationContext], Interpretation]
 
@@ -49,6 +55,10 @@ class Case:
     id: int
     text: str
     expected: dict[str, Any]
+    # "base" = the 30 cases of spec 002; spec 003 adds "third_party" and "similar_name".
+    group: str = "base"
+    # Own accounts, to prove a rule is generic (another user's names); None = shared context.
+    context: InterpretationContext | None = None
 
 
 @dataclass(slots=True)
@@ -67,20 +77,36 @@ class CaseResult:
 # --- Loading -----------------------------------------------------------------------------
 
 
-def load(path: Path = CASES) -> tuple[InterpretationContext, list[Case]]:
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    accounts = [ContextAccount(a["ref"], a["name"], a["currency"]) for a in data["accounts"]]
+def _context(
+    today: date, raw_accounts: list[dict[str, str]], raw_categories: list[dict[str, str]]
+) -> InterpretationContext:
+    accounts = [ContextAccount(a["ref"], a["name"], a["currency"]) for a in raw_accounts]
     categories = [
-        ContextCategory(c["ref"], c["name"], CategoryKind(c["kind"])) for c in data["categories"]
+        ContextCategory(c["ref"], c["name"], CategoryKind(c["kind"])) for c in raw_categories
     ]
-    context = InterpretationContext.of(
-        today=date.fromisoformat(data["today"]),
+    return InterpretationContext.of(
+        today=today,
         accounts=accounts,
         categories=categories,
         account_ids={a.ref: uuid5(NAMESPACE_URL, f"eval:{a.ref}") for a in accounts},
         category_ids={c.ref: uuid5(NAMESPACE_URL, f"eval:{c.ref}") for c in categories},
     )
-    cases = [Case(int(c["id"]), str(c["text"]), dict(c["expected"])) for c in data["cases"]]
+
+
+def load(path: Path = CASES) -> tuple[InterpretationContext, list[Case]]:
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    today = date.fromisoformat(data["today"])
+    context = _context(today, data["accounts"], data["categories"])
+    cases = [
+        Case(
+            int(c["id"]),
+            str(c["text"]),
+            dict(c["expected"]),
+            group=str(c.get("group", "base")),
+            context=_context(today, c["accounts"], data["categories"]) if "accounts" in c else None,
+        )
+        for c in data["cases"]
+    ]
     return context, cases
 
 
@@ -142,11 +168,11 @@ def run_cases(
     results = []
     for case in cases:
         try:
-            got = interpret(case.text, context)
+            got = interpret(case.text, case.context or context)
         except VoiceProviderError:
             results.append(CaseResult(case, None, ["error del proveedor"]))
             continue
-        results.append(score(case, got, context.today))
+        results.append(score(case, got, (case.context or context).today))
     return results
 
 
@@ -199,16 +225,28 @@ def report(
     input_price: float | None,
     output_price: float | None,
 ) -> str:
-    passed = sum(r.passed for r in results)
+    base = [r for r in results if r.case.group == "base"]
+    passed = sum(r.passed for r in base)
     total = len(results)
     cost = usage.cost_usd(input_price, output_price)
+    group_lines = []
+    for group, label in GROUPS.items():
+        members = [r for r in results if r.case.group == group]
+        if not members:
+            continue
+        ok = sum(r.passed for r in members)
+        verdict = "cumple" if ok >= GROUP_GOAL * len(members) else "NO cumple"
+        group_lines.append(
+            f"- **{label}**: {ok}/{len(members)} (meta ≥ 90 %, SC-007 de la 003): {verdict}"
+        )
     per_case = (cost / total) if cost is not None and total else None
     lines = [
         f"# Evaluación del intérprete de voz — {run_date.isoformat()}",
         "",
         f"- **Modelo**: `{model}` (desde texto, sin transcripción)",
-        f"- **Acertadas**: {passed}/{total} (meta ≥ {GOAL}/30, SC-003): "
+        f"- **Acertadas (30 originales)**: {passed}/{len(base)} (meta ≥ {GOAL}/30, SC-003): "
         f"{'cumple' if passed >= GOAL else 'NO cumple'}",
+        *group_lines,
         f"- **Cuentas inventadas** (SC-006): {sum(r.invented_account for r in results)}",
         f"- **Montos inventados** (SC-006): {sum(r.invented_amount for r in results)}",
         f"- **Errores del proveedor**: {sum(r.got is None for r in results)}",

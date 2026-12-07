@@ -23,6 +23,8 @@ import {
   type TransferField,
 } from '../transfers/messages'
 import type { VoiceDraftResult } from './api'
+import { correctedFields } from './corrections'
+import { useRecordVoiceOutcome } from './hooks'
 import { MISSING_FIELD_MESSAGES, MISSING_FIELDS_HINT, NOTICE_MESSAGES } from './messages'
 
 interface VoiceDraftFormProps {
@@ -84,6 +86,7 @@ export function VoiceDraftForm({
   const { data: categories = [] } = useCategories()
   const recordMutation = useRecordTransaction()
   const transferMutation = useCreateTransfer()
+  const outcomeMutation = useRecordVoiceOutcome()
   const [values, setValues] = useState<Values>(() => ({
     kind: draft.kind ?? 'expense',
     // Switching kind keeps the account the note named.
@@ -158,6 +161,28 @@ export function VoiceDraftForm({
     return Object.keys(found).length === 0 && parsed.ok ? parsed.value : null
   }
 
+  /** Telemetry: report which fields were corrected, after the entry is saved (FR-012). */
+  const reportConfirmed = (amount: string) => {
+    outcomeMutation.mutate({
+      noteId: result.note_id,
+      outcome: 'confirmed',
+      correctedFields: correctedFields(draft, {
+        kind: values.kind,
+        account_id: isTransfer ? values.from_account_id : values.account_id,
+        to_account_id: values.to_account_id,
+        amount,
+        transaction_date: values.transaction_date,
+        description: values.description,
+        category_id: values.category_id,
+      }),
+    })
+  }
+
+  const discard = () => {
+    outcomeMutation.mutate({ noteId: result.note_id, outcome: 'discarded', correctedFields: [] })
+    onDiscard()
+  }
+
   const onSubmit = (event: SyntheticEvent) => {
     event.preventDefault()
     const amount = validate()
@@ -176,6 +201,7 @@ export function VoiceDraftForm({
         },
         {
           onSuccess: () => {
+            reportConfirmed(amount)
             onConfirmed('Transferencia registrada')
           },
           onError: (error) => {
@@ -196,6 +222,7 @@ export function VoiceDraftForm({
       },
       {
         onSuccess: () => {
+          reportConfirmed(amount)
           onConfirmed('Movimiento registrado')
         },
         onError: (error) => {
@@ -235,6 +262,7 @@ export function VoiceDraftForm({
               ? `No se pudo registrar ${isTransfer ? 'la transferencia' : 'el movimiento'}. Inténtalo de nuevo.`
               : null
           }
+          error={mutation.error}
         />
       </div>
       <fieldset className="flex flex-wrap gap-4 sm:col-span-2">
@@ -376,7 +404,7 @@ export function VoiceDraftForm({
         <Button type="submit" loading={mutation.isPending} disabled={incomplete}>
           Confirmar
         </Button>
-        <Button variant="secondary" onClick={onDiscard} disabled={mutation.isPending}>
+        <Button variant="secondary" onClick={discard} disabled={mutation.isPending}>
           Descartar
         </Button>
       </div>

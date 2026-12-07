@@ -78,7 +78,9 @@ export function NewTransactionPage() {
           Cargando cuentas…
         </p>
       )}
-      {accountsQuery.isError && <ProblemAlert message="No se pudieron cargar las cuentas." />}
+      {accountsQuery.isError && (
+        <ProblemAlert message="No se pudieron cargar las cuentas." error={accountsQuery.error} />
+      )}
       {accountsQuery.data?.length === 0 && (
         <p className="text-sm text-slate-600">
           Primero crea una cuenta para registrar movimientos.{' '}
@@ -188,6 +190,7 @@ function TransactionForm({ accounts, timezone }: { accounts: Account[]; timezone
             message={
               unexpectedError ? 'No se pudo registrar el movimiento. Inténtalo de nuevo.' : null
             }
+            error={recordMutation.error}
           />
         </div>
         <fieldset className="flex gap-4 sm:col-span-2">

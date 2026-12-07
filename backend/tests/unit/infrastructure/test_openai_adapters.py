@@ -81,14 +81,14 @@ def test_transcription_sends_language_model_and_hints() -> None:
         assert request.url.path.endswith("/audio/transcriptions")
         return httpx2.Response(200, json={"text": "  ayer pagué 50 mil  "})
 
-    stt = OpenAISpeechToText(client(handler), model="gpt-4o-mini-transcribe")
+    stt = OpenAISpeechToText(client(handler), model="gpt-transcribe")
 
     text = stt.transcribe(b"\x1aE\xdf\xa3audio", "audio/webm;codecs=opus", hints=["Nu", "Rappi"])
 
     assert text == "ayer pagué 50 mil"
     body = seen[0]
     assert b'name="model"' in body
-    assert b"gpt-4o-mini-transcribe" in body
+    assert b"gpt-transcribe" in body
     assert b'name="language"' in body
     assert b"\r\nes\r\n" in body
     assert b'name="prompt"' in body
@@ -109,7 +109,7 @@ def test_transcription_sends_language_model_and_hints() -> None:
 def test_silence_echoing_the_prompt_is_an_empty_transcript(echo: str) -> None:
     # T050 note 11: 3 s of silence came back as the prompt itself → must be 422, not a draft.
     stt = OpenAISpeechToText(
-        client(lambda _: httpx2.Response(200, json={"text": echo})), model="gpt-4o-mini-transcribe"
+        client(lambda _: httpx2.Response(200, json={"text": echo})), model="gpt-transcribe"
     )
 
     assert stt.transcribe(b"audio", "audio/webm", hints=["Nu", "Bancolombia"]) == ""
@@ -118,7 +118,7 @@ def test_silence_echoing_the_prompt_is_an_empty_transcript(echo: str) -> None:
 def test_a_real_note_mentioning_transfers_is_kept() -> None:
     text = "pasé 200 mil de Bancolombia a la Nu, es una transferencia"
     stt = OpenAISpeechToText(
-        client(lambda _: httpx2.Response(200, json={"text": text})), model="gpt-4o-mini-transcribe"
+        client(lambda _: httpx2.Response(200, json={"text": text})), model="gpt-transcribe"
     )
 
     assert stt.transcribe(b"audio", "audio/webm", hints=["Nu"]) == text
@@ -128,10 +128,21 @@ def test_a_real_note_mentioning_transfers_is_kept() -> None:
     ("usage", "expected"),
     [
         (
-            {"type": "tokens", "input_tokens": 61, "output_tokens": 14, "total_tokens": 75},
-            {"input_tokens": 61, "output_tokens": 14},
+            {
+                "type": "tokens",
+                "input_tokens": 61,
+                "output_tokens": 14,
+                "total_tokens": 75,
+                "input_token_details": {"audio_tokens": 50, "text_tokens": 11},
+            },
+            {
+                "llm.token_count.prompt": 61,
+                "llm.token_count.completion": 14,
+                "llm.token_count.total": 75,
+                "llm.token_count.prompt_details.audio": 50,
+            },
         ),
-        ({"type": "duration", "seconds": 4.2}, {"audio_ms": 4200}),
+        ({"type": "duration", "seconds": 4.2}, {"audio.provider_ms": 4200}),
     ],
 )
 def test_transcription_records_billed_usage_in_the_span(
@@ -144,7 +155,7 @@ def test_transcription_records_billed_usage_in_the_span(
     try:
         stt = OpenAISpeechToText(
             client(lambda _: httpx2.Response(200, json={"text": "hola", "usage": usage})),
-            model="gpt-4o-mini-transcribe",
+            model="gpt-transcribe",
         )
         stt.transcribe(b"audio", "audio/webm", hints=[])
     finally:
@@ -288,3 +299,81 @@ def test_interpreter_http_error_hides_provider_text() -> None:
     with pytest.raises(VoiceProviderError) as exc:
         OpenAICompatibleInterpreter(client(handler), model="mini").interpret("x", context())
     assert PROVIDER_SECRET not in str(exc.value)
+
+
+# --- spec 003: OpenInference attributes and versions (T026) ------------------------------------
+
+
+def _interpret_with_spans(handler: Handler) -> dict[str, Any]:
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    tracing.use_provider(provider)
+    try:
+        OpenAICompatibleInterpreter(client(handler), model="gpt-5.4-mini").interpret(
+            "pagué 50 mil con la Nu", context()
+        )
+    finally:
+        tracing.use_provider(None)
+    (span,) = exporter.get_finished_spans()
+    return dict(span.attributes or {})
+
+
+def test_interpreter_span_has_openinference_cost_attributes_and_versions() -> None:
+    content = json.dumps(
+        {
+            "kind": "expense",
+            "account_ref": "a1",
+            "from_account_ref": None,
+            "to_account_ref": None,
+            "category_ref": None,
+            "amount": "50000",
+            "date": None,
+            "description": None,
+        }
+    )
+    attributes = _interpret_with_spans(lambda _: chat_response(content))
+    assert attributes["openinference.span.kind"] == "LLM"
+    assert attributes["llm.provider"] == "openai"
+    # The snapshot that answered, not the configured alias (research.md R6).
+    assert attributes["llm.model_name"] == "gpt-test-mini"
+    assert attributes["llm.token_count.prompt"] == 120
+    assert attributes["llm.token_count.completion"] == 30
+    assert attributes["llm.token_count.total"] == 150
+    assert attributes["prompt.version"]
+    assert attributes["schema.version"]
+    assert attributes["provider.result"] == "ok"
+    assert "Nu" not in repr(attributes)
+
+
+def test_transcription_span_has_openinference_attributes_and_prompt_version() -> None:
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    tracing.use_provider(provider)
+    try:
+        OpenAISpeechToText(
+            client(lambda _: httpx2.Response(200, json={"text": "hola"})),
+            model="gpt-transcribe",
+        ).transcribe(b"audio", "audio/webm", hints=["Nu"])
+    finally:
+        tracing.use_provider(None)
+    (span,) = exporter.get_finished_spans()
+    attributes = dict(span.attributes or {})
+    assert attributes["openinference.span.kind"] == "LLM"
+    assert attributes["llm.model_name"] == "gpt-transcribe"
+    assert attributes["prompt.version"]
+    assert attributes["provider.result"] == "ok"
+
+
+def test_prompt_has_generic_rules_for_third_parties_and_similar_names() -> None:  # T041
+    from finanzas.infrastructure.ai.openai_interpreter import SYSTEM_PROMPT
+
+    prompt = SYSTEM_PROMPT.lower()
+    assert "cuentas propias" in prompt
+    assert "persona" in prompt
+    assert "gasto" in prompt
+    assert "se parece" in prompt
+    # Generic: no concrete account name is hard-coded in the rules.
+    for name in ("nube", "davivienda", "davis", "bancolombia"):
+        assert name not in prompt, name

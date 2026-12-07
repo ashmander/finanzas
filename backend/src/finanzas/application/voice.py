@@ -51,6 +51,9 @@ class VoiceDraftResult:
     transcript: str
     draft: VoiceDraft
     quota: VoiceQuota
+    # Sizes of what the interpreter could choose from, for the trace (spec 003 FR-011).
+    context_accounts: int = 0
+    context_categories: int = 0
 
 
 def base_mime_type(mime_type: str) -> str:
@@ -135,4 +138,10 @@ class VoiceDraftService:
             uow.commit()
 
         quota = VoiceQuota(limit=self._limits.per_day, used=used + 1, resets_at=resets_at)
-        return VoiceDraftResult(transcript=transcript, draft=draft, quota=quota)
+        return VoiceDraftResult(
+            transcript=transcript,
+            draft=draft,
+            quota=quota,
+            context_accounts=len(context.accounts),
+            context_categories=len(context.categories),
+        )

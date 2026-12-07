@@ -1,4 +1,5 @@
 import { api, unwrap, type Schemas } from '../../api/client'
+import type { CorrectableField } from './corrections'
 
 export type VoiceDraftResult = Schemas['VoiceDraftResultOut']
 export type VoiceDraft = Schemas['VoiceDraftOut']
@@ -31,6 +32,26 @@ export function interpretVoiceNote({ audio, durationMs }: VoiceNote): Promise<Vo
       // The typed body is only for the generated signature; the FormData is what is sent.
       body: { audio: '', duration_ms: durationMs },
       bodySerializer: () => form,
+    }),
+  )
+}
+
+export interface VoiceOutcome {
+  noteId: string
+  outcome: 'confirmed' | 'discarded'
+  correctedFields: CorrectableField[]
+}
+
+/** Telemetry only (spec 003 FR-012): which fields were corrected, never their values. */
+export async function recordVoiceOutcome({
+  noteId,
+  outcome,
+  correctedFields,
+}: VoiceOutcome): Promise<void> {
+  await unwrap(
+    api.POST('/api/v1/voice-drafts/{note_id}/outcome', {
+      params: { path: { note_id: noteId } },
+      body: { outcome, corrected_fields: correctedFields },
     }),
   )
 }

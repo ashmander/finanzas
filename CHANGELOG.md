@@ -6,7 +6,34 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
-Registro de movimientos por voz ([spec 002](specs/002-voice-entries/spec.md)).
+Registro de movimientos por voz ([spec 002](specs/002-voice-entries/spec.md)) y
+trazabilidad y calidad del registro ([spec 003](specs/003-traceability-voice-quality/spec.md)).
+
+### Added (003)
+
+- **Código de referencia en todos los errores** (`Código: 7K3F-9QXA · 3:04 p. m.`): con él se
+  encuentra la operación en los logs y en Phoenix. Si no hubo conexión, la app lo dice y da un
+  código que confirma que la operación no llegó.
+- Cada operación deja una línea de log y una traza con usuario seudónimo, operación, resultado,
+  código de error y dónde falló, sin datos financieros ni personales.
+- **Grabador por voz**: botón **Cancelar** mientras graba; no envía grabaciones de menos de 1 s
+  ni silenciosas ("No escuché nada"); al llegar a 15 s pregunta **Enviar** o **Descartar** en
+  vez de enviar sola. Nada de eso gasta notas del día.
+- Interpretación: "transferí X a Juan" se registra como **gasto** (una transferencia es solo
+  entre cuentas propias), y reconoce la cuenta aunque la transcripción escriba mal su nombre
+  ("Nube" por "Nu"), pidiendo aclaración si hay dos parecidas.
+- Calidad de la voz: trazas con versión de modelos e instrucciones, costo por nota en Phoenix,
+  campos que el usuario corrigió al confirmar y un reporte de deriva
+  (`python -m evals.voice.drift_report`).
+- Phoenix con versión fija y retención de 90 días; logs del backend con rotación.
+
+### Changed (003)
+
+- Transcripción con **`gpt-transcribe`** (reemplaza a `gpt-4o-mini-transcribe`, que se retira el
+  2027-02-26). Reconoce mejor nombres cortos como "Nu". Costo por nota ~USD 0,0015
+  ([evaluación](backend/evals/voice/results/2026-12-07-stt.md)).
+- Si la nota nombra solo lo que comparten dos cuentas ("Bancolombia" con "Bancolombia Ahorros"
+  y "Bancolombia Corriente"), la cuenta queda por elegir aunque el modelo haya escogido una.
 
 ### Added
 

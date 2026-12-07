@@ -156,6 +156,7 @@ test.describe('registro por voz', () => {
             confirmable: false,
           },
           quota: { ...quota, used: 1, remaining: 19 },
+          note_id: `${'a'.repeat(32)}-${'b'.repeat(16)}`,
         },
       }),
     )
@@ -167,6 +168,7 @@ test.describe('registro por voz', () => {
     await page.getByRole('button', { name: 'Grabar' }).click()
     await expect(page.getByText(/Quedan \d+ s/)).toBeVisible()
     await expectAccessible(page, 'voz grabando')
+    await page.waitForTimeout(1500) // spec 003: < 1 s is never sent
 
     await page.getByRole('button', { name: 'Detener' }).click()
     await expect(page.getByLabel('Cuenta')).toHaveAccessibleDescription('Elige una cuenta')
@@ -174,5 +176,50 @@ test.describe('registro por voz', () => {
 
     await page.getByRole('radio', { name: 'Transferencia' }).check()
     await expectAccessible(page, 'voz borrador de transferencia')
+  })
+
+  // spec 003 T051: the new recorder states and an error with its reference are accessible.
+  test('estados del grabador y error con código son accesibles', async ({ page }, testInfo) => {
+    test.slow() // one real 15 s recording
+    await page.goto('/register')
+    await page
+      .getByLabel('Email')
+      .fill(`e2e-a11y-rec-${testInfo.project.name}-${Date.now()}@example.com`)
+    await page.getByLabel('Contraseña').fill(PASSWORD)
+    await page.getByRole('button', { name: 'Crear cuenta' }).click()
+    await expect(page.getByRole('heading', { name: 'Resumen' })).toBeVisible()
+    await page.request.post('/api/v1/accounts', {
+      data: { name: 'Nu', type: 'savings', currency: 'COP' },
+      headers: { 'X-CSRF-Token': await csrfToken(page) },
+    })
+    const quota = { limit: 20, used: 0, remaining: 20, resets_at: '2026-12-03T05:00:00Z' }
+    await page.route('**/api/v1/voice-drafts/quota', (route) => route.fulfill({ json: quota }))
+    await page.route('**/api/v1/voice-drafts', (route) =>
+      route.fulfill({
+        status: 502,
+        contentType: 'application/problem+json',
+        headers: { 'X-Request-ID': 'A11Y-0001' },
+        body: JSON.stringify({
+          type: '/problems/voice_provider_error',
+          title: 'x',
+          status: 502,
+          reference: 'A11Y-0001',
+        }),
+      }),
+    )
+    await page.getByRole('navigation').getByRole('link', { name: 'Voz' }).click()
+
+    await page.getByRole('button', { name: 'Grabar' }).click()
+    await page.getByRole('button', { name: 'Detener' }).click()
+    await expect(page.getByText('No escuché nada')).toBeVisible()
+    await expectAccessible(page, 'voz sin voz')
+
+    await page.getByRole('button', { name: 'Grabar' }).click()
+    await expect(page.getByText('Llegaste al límite de 15 s')).toBeVisible({ timeout: 20_000 })
+    await expectAccessible(page, 'voz límite alcanzado')
+
+    await page.getByRole('button', { name: 'Enviar' }).click()
+    await expect(page.getByRole('alert')).toContainText('Código: A11Y-0001')
+    await expectAccessible(page, 'voz error con código')
   })
 })

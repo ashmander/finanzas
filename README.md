@@ -47,6 +47,41 @@ Variables, límites y validación manual:
 [specs/002-voice-entries/quickstart.md](specs/002-voice-entries/quickstart.md). Los tests
 nunca leen `.env` ni llaman a OpenAI.
 
+## Depurar un reporte
+
+Cuando alguien dice "guardé una transferencia a las 3 pm y salió error":
+
+1. **Con el código** que muestra el error (`Código: 7K3F-9QXA · 3:04 p. m.`):
+
+   ```bash
+   docker compose logs backend --no-log-prefix | jq -c 'select(.ref=="7K3F-9QXA")'
+   ```
+
+   Muestra la operación (`create_transfer`), el resultado, el código de error
+   (`account_archived`), dónde falló (`error_where`) y la duración. En Phoenix
+   (http://localhost:6006 › proyecto `default` › Spans) filtra
+   `attributes['request']['ref'] == '7K3F-9QXA'` para ver la traza con sus pasos (consultas SQL
+   sin valores y llamadas a la voz).
+2. **Sin código**: busca el id del usuario a partir de su email
+   (`docker compose exec db psql -U finanzas -c "select id from users where email='…'"`) y
+   filtra por `user_id`, hora y operación:
+
+   ```bash
+   docker compose logs backend --no-log-prefix --since 2h \
+     | jq -c 'select(.event=="request" and .user_id=="<id>") | {timestamp,operation,outcome,error_code,ref}'
+   ```
+
+3. **"No llegó"**: si la app dijo "No se pudo conectar con el servidor" y el código no aparece
+   en los logs, la operación nunca llegó y no se guardó nada.
+
+Notas de voz: cada nota deja en Phoenix lo detectado (modelo, palabras, silencio) y lo
+interpretado (tipo, campos vacíos, cuenta resuelta), sin el contenido, y si el usuario corrigió
+el borrador. La deriva de calidad se revisa con
+[`backend/evals/voice/README.md`](backend/evals/voice/README.md). Si Phoenix no muestra el
+costo de un modelo, agrégalo en *Settings › Models*. Nada sensible (montos, descripciones,
+nombres de cuenta, emails, transcripciones) llega a logs ni trazas; ambos se conservan unos 90
+días. Escenarios completos: [specs/003-traceability-voice-quality/quickstart.md](specs/003-traceability-voice-quality/quickstart.md).
+
 ## Operación y documentación
 
 - Backup / restauración de la base: `backend/scripts/backup.sh backup|restore ARCHIVO`
@@ -61,3 +96,4 @@ nunca leen `.env` ni llaman a OpenAI.
 |---|---|---|
 | 001 | Registro de transacciones y saldos por cuenta | [specs/001-account-transactions](specs/001-account-transactions/spec.md) |
 | 002 | Registro de movimientos por voz | [specs/002-voice-entries](specs/002-voice-entries/spec.md) |
+| 003 | Trazabilidad, depuración y calidad del registro | [specs/003-traceability-voice-quality](specs/003-traceability-voice-quality/spec.md) |

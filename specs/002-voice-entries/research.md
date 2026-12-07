@@ -42,9 +42,12 @@ Cada decisión resuelve una incógnita del Technical Context de [plan.md](./plan
   (FR-012), enviarlos como pista no amplía los datos compartidos.
 - **Alternatives**: `whisper-1`/`gpt-4o-transcribe` (2× costo); faster-whisper local (sin costo,
   pero CPU y peor con ruido; queda posible vía port).
-- **Riesgo pendiente (2026-12-06)**: según información aún por confirmar en la página de
-  *deprecations* de OpenAI, `gpt-4o-mini-transcribe` estaría marcado como obsoleto con retiro
-  el **2027-02-26** (sucesor sugerido: `gpt-transcribe`). Al retirarse, la voz respondería 502
+- **Riesgo confirmado (verificado 2026-12-06, spec 003 T048)**: la página oficial de
+  [deprecations de OpenAI](https://developers.openai.com/api/docs/deprecations) lista
+  `gpt-4o-mini-transcribe` y su snapshot `gpt-4o-mini-transcribe-2025-12-15` como obsoletos
+  (aviso del 2026-08-26) con retiro el **2027-02-26**. Sucesores recomendados:
+  **`gpt-transcribe`** (por archivo, el que aplica aquí) o `gpt-live-transcribe` (tiempo
+  real). El snapshot `-2025-03-20` se retira antes, el 2027-01-20. Al retirarse, la voz respondería 502
   (`voice_provider_error`); el registro manual no se afecta. **Antes de febrero de 2027**:
   1. Confirmar fecha y sucesor en la documentación oficial.
   2. Verificar que el sucesor acepta la misma llamada (`audio.transcriptions`, `language`,

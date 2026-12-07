@@ -140,3 +140,129 @@ cases:
     # El dominio luego avisa future_date.
     text: "mañana pago el arriendo, 1 millón 500 con Bancolombia"
     expected: { kind: expense, account: a2, amount: "1500000", date: "2026-12-03" }
+
+  # === spec 003 (FR-015..017): se agregan casos; los 30 anteriores no cambian ==============
+  # group: third_party | similar_name. `accounts` propio = contexto de otro usuario (la regla
+  # de nombres parecidos debe ser genérica, sin equivalencias fijas).
+
+  # --- Transferencias a terceros: son gastos (FR-015) ------------------------------------
+  - id: 31
+    group: third_party
+    text: "transferí 80 mil a Juan desde Bancolombia"
+    expected: { kind: expense, account: a2, amount: "80000", date: null }
+  - id: 32
+    group: third_party
+    text: "le pasé 30 mil a mi mamá con la Nu"
+    expected: { kind: expense, account: a1, amount: "30000", date: null }
+  - id: 33
+    group: third_party
+    text: "ayer envié 150 mil al arrendador desde Bancolombia"
+    expected: { kind: expense, account: a2, amount: "150000", date: "2026-12-01" }
+  - id: 34
+    group: third_party
+    text: "mandé 45 mil a la tienda de don Pedro con la Nu"
+    expected: { kind: expense, account: a1, amount: "45000", date: null }
+  - id: 35
+    group: third_party
+    text: "le transferí 12 mil a Carolina por el almuerzo, desde efectivo"
+    expected: { kind: expense, account: a5, amount: "12000", date: null }
+  - id: 36
+    group: third_party
+    # Cuenta propia que no está en el contexto (archivada): sigue siendo transferencia.
+    text: "transferí 200 mil de Bancolombia a mi cuenta de Davivienda"
+    expected: { kind: transfer, from: a2, to: unknown, amount: "200000", date: null }
+  - id: 37
+    group: third_party
+    # Control: entre cuentas propias sigue siendo transferencia.
+    text: "pasé 100 mil de Bancolombia a efectivo"
+    expected: { kind: transfer, from: a2, to: a5, amount: "100000", date: null }
+
+  # --- Nombres de cuenta parecidos (FR-016) ----------------------------------------------
+  - id: 38
+    group: similar_name
+    text: "pagué 25 mil del taxi con la Nube"
+    expected: { kind: expense, account: a1, amount: "25000", date: null }
+  - id: 39
+    group: similar_name
+    text: "compré pan por 8 mil con la nú"
+    expected: { kind: expense, account: a1, amount: "8000", date: null }
+  - id: 40
+    group: similar_name
+    text: "gasté 70 mil en gasolina con bancolombi"
+    expected: { kind: expense, account: a2, amount: "70000", date: null }
+  - id: 41
+    group: similar_name
+    # Otro usuario, otro nombre: la regla no depende de "Nu".
+    accounts:
+      - { ref: b1, name: Davi, currency: COP }
+      - { ref: b2, name: Caja Social, currency: COP }
+    text: "pagué 40 mil del mercado con Davis"
+    expected: { kind: expense, account: b1, amount: "40000", date: null }
+  - id: 42
+    group: similar_name
+    accounts:
+      - { ref: b1, name: Davi, currency: COP }
+      - { ref: b2, name: Caja Social, currency: COP }
+    text: "me consignaron 300 mil en la caja socia"
+    expected: { kind: income, account: b2, amount: "300000", date: null }
+  - id: 43
+    group: similar_name
+    # Dos candidatas parecidas: no elige (el borrador pide aclaración).
+    accounts:
+      - { ref: b1, name: Bancolombia Ahorros, currency: COP }
+      - { ref: b2, name: Bancolombia Corriente, currency: COP }
+    text: "pagué 60 mil del gimnasio con Bancolombia"
+    expected: { kind: expense, account: null, amount: "60000", date: null }
+  - id: 44
+    group: similar_name
+    # Sin parecido con ninguna cuenta: nombra una tarjeta que no existe.
+    text: "pagué 15 mil con la tarjeta Falabella"
+    expected: { kind: expense, account: unknown, amount: "15000", date: null }
+
+  # --- Notas reales (2026-12-07) ----------------------------------------------------------
+  # Las 10 notas grabadas por el usuario en la migración de STT (results/2026-12-07-stt.md),
+  # escritas con ortografía normal (como las entrega la transcripción). Sirven para repetir
+  # la interpretación sin audio; si una falla aquí pero salió bien en la app (o al revés),
+  # el problema está en la transcripción. Con `today` = 2026-12-02 (miércoles): "el jueves de
+  # la semana pasada" = 2026-11-26 y "el sábado pasado" = 2026-11-28.
+  - id: 45
+    group: real_notes
+    text: "transferí 7 mil con Bancolombia para comprar mazamorra"
+    expected: { kind: expense, account: a2, amount: "7000", date: null }
+  - id: 46
+    group: real_notes
+    # En la app salió 100 mil (corregido a mano): con el texto, ¿falla el intérprete?
+    text: "transferí 200 mil de Nu a Bancolombia"
+    expected: { kind: transfer, from: a1, to: a2, amount: "200000", date: null }
+  - id: 47
+    group: real_notes
+    text: "compré un buzo de 50 mil con Nu"
+    expected: { kind: expense, account: a1, amount: "50000", date: null }
+  - id: 48
+    group: real_notes
+    text: "transferí 200 mil de Bancolombia a Nu"
+    expected: { kind: transfer, from: a2, to: a1, amount: "200000", date: null }
+  - id: 49
+    group: real_notes
+    text: "reservé una habitación de hotel, de 100 mil con Nu"
+    expected: { kind: expense, account: a1, amount: "100000", date: null }
+  - id: 50
+    group: real_notes
+    text: "compré 20 buñuelos, que dan un total de 24 mil pesos con Bancolombia"
+    expected: { kind: expense, account: a2, amount: "24000", date: null }
+  - id: 51
+    group: real_notes
+    text: "el jueves de la semana pasada pagué 15 K de fútbol con Bancolombia"
+    expected: { kind: expense, account: a2, amount: "15000", date: "2026-11-26" }
+  - id: 52
+    group: real_notes
+    text: "el sábado pasado pagué 341 mil 200 en Makro para cena navideña con Bancolombia"
+    expected: { kind: expense, account: a2, amount: "341200", date: "2026-11-28" }
+  - id: 53
+    group: real_notes
+    text: "compré 5 lukas de mazamorra con Nu"
+    expected: { kind: expense, account: a1, amount: "5000", date: null }
+  - id: 54
+    group: real_notes
+    text: "me pagaron 230 mil de una cuota de un préstamo a Bancolombia"
+    expected: { kind: income, account: a2, amount: "230000", date: null }

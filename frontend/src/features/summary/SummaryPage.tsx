@@ -18,7 +18,7 @@ function fetchSummary(): Promise<Summary> {
 /** Home: active accounts with their balance and totals per currency (FR-012). */
 export function SummaryPage() {
   useDocumentTitle('Resumen')
-  const { data, isPending, isError } = useQuery({
+  const { data, isPending, isError, error } = useQuery({
     queryKey: summaryQueryKey,
     queryFn: fetchSummary,
   })
@@ -39,7 +39,7 @@ export function SummaryPage() {
           Cargando resumen…
         </p>
       )}
-      {isError && <ProblemAlert message="No se pudo cargar el resumen." />}
+      {isError && <ProblemAlert message="No se pudo cargar el resumen." error={error} />}
       {data?.accounts.length === 0 && (
         <p className="text-sm text-slate-600">
           Aún no tienes cuentas activas.{' '}
