@@ -1,4 +1,4 @@
-# Backend API (FastAPI + uv). Local/dev image: runs migrations, then serves on :8000.
+# Backend API (FastAPI + uv). Local/dev image for docker-compose; serves on :8000.
 FROM python:3.13-slim
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
@@ -16,4 +16,6 @@ RUN uv sync --locked --no-dev
 RUN useradd --create-home app
 USER app
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && fastapi run src/finanzas/main.py --host 0.0.0.0 --port 8000"]
+# Only serves: migrations run apart (docker-compose `command:` locally, a Cloud Run Job in
+# production; specs/004 research R6).
+CMD ["fastapi", "run", "src/finanzas/main.py", "--host", "0.0.0.0", "--port", "8000"]

@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/legal/data-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Política de Tratamiento de Datos vigente (pública) */
+        get: operations["data_policy_api_v1_legal_data_policy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/register": {
         parameters: {
             query?: never;
@@ -532,6 +549,50 @@ export interface components {
             /** Exponent */
             exponent: number;
         };
+        /** DataPolicyControllerOut */
+        DataPolicyControllerOut: {
+            /** Name */
+            name: string;
+            /** Contact */
+            contact: string;
+        };
+        /**
+         * DataPolicyOut
+         * @description spec 004 data-model.md › DataPolicy.version, DataPolicy.effective_date,
+         *     DataPolicy.controller, DataPolicy.processors, DataPolicy.sections.
+         */
+        DataPolicyOut: {
+            /** Version */
+            version: string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            controller: components["schemas"]["DataPolicyControllerOut"];
+            /** Processors */
+            processors: components["schemas"]["DataPolicyProcessorOut"][];
+            /** Sections */
+            sections: components["schemas"]["DataPolicySectionOut"][];
+        };
+        /** DataPolicyProcessorOut */
+        DataPolicyProcessorOut: {
+            /** Name */
+            name: string;
+            /** Purpose */
+            purpose: string;
+            /** Country */
+            country: string;
+        };
+        /** DataPolicySectionOut */
+        DataPolicySectionOut: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Paragraphs */
+            paragraphs: string[];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -660,6 +721,11 @@ export interface components {
              * @description Zona IANA; default America/Bogota
              */
             timezone?: string | null;
+            /**
+             * Accepted Policy Version
+             * @description Versión de la política de datos que la persona leyó y autorizó
+             */
+            accepted_policy_version: string;
         };
         /** SessionOut */
         SessionOut: {
@@ -962,6 +1028,26 @@ export interface operations {
             };
         };
     };
+    data_policy_api_v1_legal_data_policy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataPolicyOut"];
+                };
+            };
+        };
+    };
     register_api_v1_auth_register_post: {
         parameters: {
             query?: never;
@@ -982,6 +1068,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description Conflict */

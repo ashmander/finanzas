@@ -11,7 +11,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
 from finanzas.config import Settings
 from finanzas.main import create_app
@@ -164,14 +164,15 @@ def test_a_tampered_note_id_is_not_found(app: FastAPI, client: TestClient) -> No
 
 @pytest.mark.parametrize("secret", [None, "", "   ", "too-short"])
 def test_production_requires_a_real_note_secret(secret: str | None) -> None:
-    settings = Settings(
-        env="production",
-        database_url="sqlite://",
-        cookie_secure=True,
-        voice_note_secret=None if secret is None else SecretStr(secret),
-    )
-    with pytest.raises(RuntimeError, match="FINANZAS_VOICE_NOTE_SECRET"):
-        create_app(settings)
+    # Since spec 004 the check lives in Settings (tests/unit/test_settings_production.py);
+    # this keeps the regression of 9e21960 next to the feature it protects.
+    with pytest.raises(ValidationError, match="FINANZAS_VOICE_NOTE_SECRET"):
+        Settings(
+            env="production",
+            database_url="sqlite://",
+            cookie_secure=True,
+            voice_note_secret=None if secret is None else SecretStr(secret),
+        )
 
 
 def test_without_a_secret_development_keeps_one_key_across_restarts() -> None:

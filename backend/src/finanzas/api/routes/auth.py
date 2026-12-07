@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Request, Response, status
 
+from finanzas.api.client_ip import client_ip
 from finanzas.api.deps import (
     SESSION_COOKIE,
     AuthServiceDep,
@@ -19,10 +20,12 @@ _problem = {"model": Problem, "content": {"application/problem+json": {}}}
     "/auth/register",
     status_code=status.HTTP_201_CREATED,
     summary="Registrar usuario",
-    responses={409: _problem, 422: _problem},
+    responses={403: _problem, 409: _problem, 422: _problem},
 )
 def register(body: Registration, auth: AuthServiceDep) -> UserOut:
-    user = auth.register(body.email, body.password, timezone=body.timezone)
+    user = auth.register(
+        body.email, body.password, body.accepted_policy_version, timezone=body.timezone
+    )
     return UserOut.from_user(user)
 
 
@@ -39,8 +42,8 @@ def login(
     settings: SettingsDep,
 ) -> SessionOut:
     limiter: LoginRateLimiter = request.app.state.login_limiter
-    client_ip = request.client.host if request.client else "unknown"
-    limiter_key = f"{client_ip}|{normalize_email(body.email)}"
+    ip = client_ip(request, trusted_hops=settings.trusted_proxy_hops)
+    limiter_key = f"{ip}|{normalize_email(body.email)}"
     limiter.hit(limiter_key)
 
     result = auth.login(body.email, body.password)

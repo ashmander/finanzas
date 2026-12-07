@@ -30,10 +30,11 @@ from finanzas.domain.transactions import (
     TransactionKind,
     Transfer,
 )
-from finanzas.domain.users import Session, User
+from finanzas.domain.users import DataConsent, Session, User
 from finanzas.infrastructure.models import (
     AccountModel,
     CategoryModel,
+    DataConsentModel,
     SessionModel,
     TransactionModel,
     TransferModel,
@@ -69,6 +70,29 @@ class SqlUserRepository:
     def get_by_email(self, email: str) -> User | None:
         row = self._db.scalars(select(UserModel).where(UserModel.email == email)).one_or_none()
         return _to_user(row) if row else None
+
+
+class SqlDataConsentRepository:
+    def __init__(self, db: DbSession) -> None:
+        self._db = db
+
+    def add(self, consent: DataConsent) -> None:
+        self._db.add(
+            DataConsentModel(
+                user_id=consent.user_id,
+                policy_version=consent.policy_version,
+                accepted_at=consent.accepted_at,
+            )
+        )
+        self._db.flush()
+
+    def get(self, user_id: UUID) -> DataConsent | None:
+        row = self._db.get(DataConsentModel, user_id)
+        if row is None:
+            return None
+        return DataConsent(
+            user_id=row.user_id, policy_version=row.policy_version, accepted_at=row.accepted_at
+        )
 
 
 class SqlSessionRepository:

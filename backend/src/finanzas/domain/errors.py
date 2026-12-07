@@ -168,6 +168,13 @@ class DuplicateEmailError(ConflictError):
     title = "Email already registered"
 
 
+class PolicyVersionOutdatedError(ConflictError):
+    """The accepted data-policy version is not the current one (spec 004 FR-016)."""
+
+    code = "policy_version_outdated"
+    title = "The data policy changed, review and accept the current version"
+
+
 class DuplicateAccountNameError(ConflictError):
     code = "duplicate_account_name"
     title = "An active account with this name already exists"
@@ -189,6 +196,14 @@ class AlreadyVoidedError(ConflictError):
 
 
 # --- 404 / 401 -----------------------------------------------------------------------------
+
+
+class RegistrationClosedError(DomainError):
+    """The email is not on the invitation list (spec 004 FR-008). Says nothing about whether
+    an account with that email exists."""
+
+    code = "registration_invite_only"
+    title = "Registration is by invitation only"
 
 
 class NotFoundError(DomainError):

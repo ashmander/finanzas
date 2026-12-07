@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { acceptDataPolicy } from './helpers.js'
+
 /** quickstart.md › escenario 12 (FR-015): un usuario nunca ve datos de otro. */
 
 const PASSWORD = 'correct horse battery'
@@ -8,6 +10,7 @@ async function register(page: Page, email: string) {
   await page.goto('/register')
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Contraseña').fill(PASSWORD)
+  await acceptDataPolicy(page)
   await page.getByRole('button', { name: 'Crear cuenta' }).click()
   await expect(page.getByText(email)).toBeVisible()
 }

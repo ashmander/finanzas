@@ -11,7 +11,7 @@ from uuid import UUID
 from finanzas.domain.accounts import Account, AccountStatus, LedgerTotals
 from finanzas.domain.categories import Category, CategoryKind
 from finanzas.domain.transactions import LedgerPosition, Transaction, Transfer
-from finanzas.domain.users import Session, User
+from finanzas.domain.users import DataConsent, Session, User
 from finanzas.domain.voice import Interpretation, InterpretationContext
 
 
@@ -39,6 +39,12 @@ class UserRepository(Protocol):
     def get(self, user_id: UUID) -> User | None: ...
 
     def get_by_email(self, email: str) -> User | None: ...
+
+
+class DataConsentRepository(Protocol):
+    def add(self, consent: DataConsent) -> None: ...
+
+    def get(self, user_id: UUID) -> DataConsent | None: ...
 
 
 class SessionRepository(Protocol):
@@ -185,6 +191,9 @@ class UnitOfWork(Protocol):
 
     @property
     def voice_usage(self) -> VoiceUsageRepository: ...
+
+    @property
+    def consents(self) -> DataConsentRepository: ...
 
     def __enter__(self) -> Self: ...
 

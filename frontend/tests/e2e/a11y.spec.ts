@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
+import { acceptDataPolicy } from './helpers.js'
+
 /** T091: every page passes axe (WCAG 2.1 AA) on desktop and mobile, with no overflow. */
 
 const PASSWORD = 'correct horse battery'
@@ -39,6 +41,7 @@ test('todas las páginas son accesibles y caben en pantalla', async ({ page }, t
   await expectAccessible(page, 'registro')
   await page.getByLabel('Email').fill(`e2e-a11y-${testInfo.project.name}-${Date.now()}@example.com`)
   await page.getByLabel('Contraseña').fill(PASSWORD)
+  await acceptDataPolicy(page)
   await page.getByRole('button', { name: 'Crear cuenta' }).click()
   await expect(page.getByRole('heading', { name: 'Resumen' })).toBeVisible()
   await expectAccessible(page, 'resumen vacío')
@@ -100,6 +103,7 @@ test('el enlace para saltar al contenido lleva al contenido principal', async ({
   await page.goto('/register')
   await page.getByLabel('Email').fill(`e2e-skip-${testInfo.project.name}-${Date.now()}@example.com`)
   await page.getByLabel('Contraseña').fill(PASSWORD)
+  await acceptDataPolicy(page)
   await page.getByRole('button', { name: 'Crear cuenta' }).click()
   await expect(page.getByRole('heading', { name: 'Resumen' })).toBeVisible()
 
@@ -123,6 +127,7 @@ test.describe('registro por voz', () => {
       .getByLabel('Email')
       .fill(`e2e-a11y-voice-${testInfo.project.name}-${Date.now()}@example.com`)
     await page.getByLabel('Contraseña').fill(PASSWORD)
+    await acceptDataPolicy(page)
     await page.getByRole('button', { name: 'Crear cuenta' }).click()
     await expect(page.getByRole('heading', { name: 'Resumen' })).toBeVisible()
     for (const name of ['Nu', 'Bancolombia']) {
@@ -186,6 +191,7 @@ test.describe('registro por voz', () => {
       .getByLabel('Email')
       .fill(`e2e-a11y-rec-${testInfo.project.name}-${Date.now()}@example.com`)
     await page.getByLabel('Contraseña').fill(PASSWORD)
+    await acceptDataPolicy(page)
     await page.getByRole('button', { name: 'Crear cuenta' }).click()
     await expect(page.getByRole('heading', { name: 'Resumen' })).toBeVisible()
     await page.request.post('/api/v1/accounts', {

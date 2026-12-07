@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+import { acceptDataPolicy } from './helpers.js'
+
 /** quickstart.md › escenarios 1 y 2 (US1). Requires the backend running. */
 
 const PASSWORD = 'correct horse battery'
@@ -11,6 +13,7 @@ test('crear cuentas y rechazar nombre duplicado', async ({ page }, testInfo) => 
   await page.goto('/register')
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Contraseña').fill(PASSWORD)
+  await acceptDataPolicy(page)
   await page.getByRole('button', { name: 'Crear cuenta' }).click()
   await expect(page.getByText(email)).toBeVisible()
 

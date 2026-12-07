@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars (ignored by git) and fill in.
+project_id              = "finanzas-prod-123456"
+billing_account         = "000000-000000-000000"
+owner_email             = "owner@example.com"
+public_origin           = "https://finanzas-xxxxxxxxxx-ue.a.run.app"
+data_controller_name    = "Nombre del responsable"
+data_controller_contact = "privacidad@example.com"
+otel_endpoint           = "https://otlp.arize.com/v1/traces"

@@ -1,6 +1,6 @@
 # ADR 0005: Protección de datos personales (Ley 1581 de 2012)
 
-- **Estado**: Aceptado (ítems marcados: cumplidos en la feature 002)
+- **Estado**: Aceptado (ítems marcados: cumplidos en las features 002–004)
 - **Fecha**: 2026-12-04
 - **Relacionado**: [ADR 0003](0003-session-auth.md), [ADR 0004](0004-cloud-gcp.md)
 
@@ -22,15 +22,18 @@ usuario sea el dueño; todo lo demás aplica desde el primer despliegue.
 
 ### Habeas Data (Ley 1581)
 
-- [ ] **Autorización** previa, expresa e informada en el registro (checkbox no premarcado),
-      guardando fecha y versión de la política aceptada. **[uso personal]**
-- [ ] **Política de Tratamiento de Datos** pública: responsable, finalidades, derechos, canal
-      de contacto, proveedores (encargados) y países. **[uso personal]**
-- [ ] **Derechos del titular**: conocer, actualizar, rectificar, suprimir y revocar. Exportar
-      datos y eliminar cuenta desde la app; consultas en ≤ 10 días hábiles, reclamos en ≤ 15.
-      **[uso personal]**
+- [x] **Autorización** previa, expresa e informada en el registro (checkbox no premarcado),
+      guardando fecha y versión de la política aceptada. *Hecho en 004* (`data_consents`).
+- [x] **Política de Tratamiento de Datos** pública: responsable, finalidades, derechos, canal
+      de contacto, proveedores (encargados) y países. *Hecho en 004* (`/privacidad`, versionada;
+      revisar con un abogado antes de abrir a más usuarios).
+- [x] **Derechos del titular**: conocer, actualizar, rectificar, suprimir y revocar. Exportar
+      datos y eliminar cuenta; consultas en ≤ 10 días hábiles, reclamos en ≤ 15. *Hecho en 004*
+      con procedimientos del operador (`python -m finanzas.ops.users`, infra/README.md); desde
+      la app queda para una feature futura.
 - [ ] **Transmisión internacional** (GCP, Neon, OpenAI, Phoenix procesan por cuenta de la app):
       aceptar los DPA de cada proveedor como contrato de transmisión y listarlos en la política.
+      *004*: listados en la política; aceptar los DPA es tarea manual (infra/README.md › DPA).
 - [ ] **Transferencias** solo a países adecuados según la SIC (EE.UU. lo es; verificar la lista
       vigente). No usar proveedores que procesen en países no adecuados (p. ej. DeepSeek API
       oficial, China) sin autorización expresa.
@@ -40,7 +43,9 @@ usuario sea el dueño; todo lo demás aplica desde el primer despliegue.
 - [ ] **Seguridad**: cifrado en tránsito (HTTPS) y reposo (proveedor), sesiones según ADR 0003,
       logs y trazas sin datos financieros ni transcripciones, backups probados.
       *Hecho en 002*: redacción de logs y trazas (con tests), backups probados. *Pendiente*:
-      HTTPS y cifrado en reposo, al desplegar (ADR 0004).
+      HTTPS y cifrado en reposo, al desplegar (ADR 0004). *Hecho en 004*: HTTPS con
+      HSTS (Cloud Run), cifrado en reposo de los proveedores, copias diarias con restauración
+      documentada.
       *Hecho en 003*: telemetría de **todas** las operaciones con lista blanca de campos
       (specs/003-traceability-voice-quality/data-model.md): solo identificador interno del
       usuario (seudónimo), operación, ruta como plantilla, resultado, códigos y versiones; nunca

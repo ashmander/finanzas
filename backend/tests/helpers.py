@@ -2,8 +2,17 @@
 
 from fastapi.testclient import TestClient
 
+from finanzas.application.data_policy import CURRENT_POLICY_VERSION
+
 API = "/api/v1"
 DEFAULT_PASSWORD = "correct horse battery"
+
+
+def registration_body(
+    email: str = "ana@example.com", password: str = DEFAULT_PASSWORD
+) -> dict[str, str]:
+    """Body of POST /auth/register, accepting the current data policy (spec 004 US4)."""
+    return {"email": email, "password": password, "accepted_policy_version": CURRENT_POLICY_VERSION}
 
 
 def register(
@@ -12,7 +21,7 @@ def register(
     password: str = DEFAULT_PASSWORD,
     timezone: str | None = None,
 ) -> dict[str, object]:
-    body: dict[str, str] = {"email": email, "password": password}
+    body = registration_body(email, password)
     if timezone is not None:
         body["timezone"] = timezone
     response = client.post(f"{API}/auth/register", json=body)

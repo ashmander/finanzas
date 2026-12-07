@@ -18,7 +18,7 @@ from finanzas.domain.voice import InterpretedKind
 from finanzas.infrastructure import tracing
 from finanzas.infrastructure.repositories import SqlUserRepository
 from tests.fakes import FakeEntryInterpreter, FakeSpeechToText, interpretation
-from tests.helpers import API
+from tests.helpers import API, registration_body
 
 EMAIL = "centinela@example.com"
 PASSWORD = "CentinelaPassphrase42"
@@ -55,8 +55,18 @@ def settings() -> Settings:
 
 
 def run_every_operation(app: FastAPI, client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    client.post(f"{API}/auth/register", json={"email": EMAIL, "password": PASSWORD})
-    client.post(f"{API}/auth/register", json={"email": EMAIL, "password": PASSWORD})  # 409
+    client.post(f"{API}/auth/register", json=registration_body(EMAIL, PASSWORD))
+    client.post(f"{API}/auth/register", json=registration_body(EMAIL, PASSWORD))  # 409
+    # spec 004: outdated policy version (409), public policy, and invitation-only rejection.
+    client.post(
+        f"{API}/auth/register",
+        json=registration_body(EMAIL, PASSWORD) | {"accepted_policy_version": "0-old"},
+    )
+    client.get(f"{API}/legal/data-policy")
+    closed = app.state.settings
+    app.state.settings = closed.model_copy(update={"invited_emails": frozenset({"x@example.com"})})
+    client.post(f"{API}/auth/register", json=registration_body(EMAIL, PASSWORD))  # 403
+    app.state.settings = closed
     client.post(f"{API}/auth/login", json={"email": EMAIL, "password": "wrong-password-1"})
     login = client.post(f"{API}/auth/login", json={"email": EMAIL, "password": PASSWORD})
     client.headers["X-CSRF-Token"] = login.json()["csrf_token"]
@@ -127,7 +137,7 @@ def run_every_operation(app: FastAPI, client: TestClient, monkeypatch: pytest.Mo
     # Unexpected database error whose parameters would carry the e-mail.
     monkeypatch.setattr(SqlUserRepository, "get_by_email", lambda _self, _email: None)
     assert (
-        client.post(f"{API}/auth/register", json={"email": EMAIL, "password": PASSWORD}).status_code
+        client.post(f"{API}/auth/register", json=registration_body(EMAIL, PASSWORD)).status_code
         == 500
     )
 

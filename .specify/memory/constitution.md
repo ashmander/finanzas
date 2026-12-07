@@ -1,3 +1,11 @@
+<!--
+Sync Impact Report (1.0.0 → 1.1.0, MINOR)
+- IV. Contrato de API Primero: excepción a "cambio incompatible → nueva versión" cuando todos
+  los consumidores se despliegan en el mismo artefacto que el backend (motivo: feature 004,
+  campo obligatorio `accepted_policy_version` en el registro; único cliente = SPA en la misma
+  imagen). Sin migración: ninguna feature previa queda en incumplimiento.
+- Plantillas: sin cambios necesarios.
+-->
 # Finanzas Constitution
 
 ## Core Principles
@@ -48,7 +56,12 @@ framework sin reescribirlas.
 - El esquema OpenAPI es la fuente de verdad entre backend y frontend.
 - El cliente TypeScript del frontend MUST generarse desde OpenAPI; tipos duplicados a mano
   están prohibidos.
-- La API MUST estar versionada (`/api/v1`); cambios incompatibles requieren nueva versión.
+- La API MUST estar versionada (`/api/v1`); cambios incompatibles requieren nueva versión,
+  salvo cuando todos los consumidores de la API se despliegan en el mismo artefacto que el
+  backend (hoy: el frontend del monorepo, servido desde la misma imagen). En ese caso el cambio
+  MUST documentarse en el contrato de la feature y en `CHANGELOG.md`, y el cliente MUST
+  regenerarse en el mismo PR. La excepción deja de aplicar en cuanto exista un consumidor
+  desplegado por separado (app móvil, integraciones, API pública).
 - Errores MUST seguir un formato uniforme (RFC 9457 Problem Details).
 - Validación de entrada MUST ocurrir en el borde (Pydantic) y reglas de negocio en dominio.
 
@@ -138,4 +151,4 @@ mantenimiento.
   violaciones solo se aceptan justificadas en *Complexity Tracking*.
 - Revisión periódica de la constitución al menos cada 6 meses o al cambiar el stack.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-24 | **Last Amended**: 2026-11-24
+**Version**: 1.1.0 | **Ratified**: 2026-11-24 | **Last Amended**: 2026-12-07

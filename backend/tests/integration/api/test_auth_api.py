@@ -1,15 +1,15 @@
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from tests.helpers import API, DEFAULT_PASSWORD, assert_problem, login, register
+from finanzas.config import Settings
+from tests.helpers import API, DEFAULT_PASSWORD, assert_problem, login, register, registration_body
 
 PROBLEM_JSON = "application/problem+json"
 
 
 class TestRegister:
     def test_creates_user_with_default_timezone(self, client: TestClient) -> None:
-        response = client.post(
-            f"{API}/auth/register", json={"email": "Ana@Example.com", "password": DEFAULT_PASSWORD}
-        )
+        response = client.post(f"{API}/auth/register", json=registration_body("Ana@Example.com"))
         assert response.status_code == 201
         body = response.json()
         assert body["email"] == "ana@example.com"
@@ -22,33 +22,27 @@ class TestRegister:
 
     def test_duplicate_email_is_conflict(self, client: TestClient) -> None:
         register(client)
-        response = client.post(
-            f"{API}/auth/register", json={"email": "ANA@example.com", "password": DEFAULT_PASSWORD}
-        )
+        response = client.post(f"{API}/auth/register", json=registration_body("ANA@example.com"))
         assert response.status_code == 409
         assert response.headers["content-type"].startswith(PROBLEM_JSON)
         assert_problem(response.json(), 409)
 
     def test_invalid_email_reports_field(self, client: TestClient) -> None:
-        response = client.post(
-            f"{API}/auth/register", json={"email": "not-an-email", "password": DEFAULT_PASSWORD}
-        )
+        response = client.post(f"{API}/auth/register", json=registration_body("not-an-email"))
         assert response.status_code == 422
         body = response.json()
         assert_problem(body, 422)
         assert any(e["field"] == "email" for e in body["errors"])
 
     def test_short_password_reports_field(self, client: TestClient) -> None:
-        response = client.post(
-            f"{API}/auth/register", json={"email": "ana@example.com", "password": "short"}
-        )
+        response = client.post(f"{API}/auth/register", json=registration_body(password="short"))
         assert response.status_code == 422
         assert any(e["field"] == "password" for e in response.json()["errors"])
 
     def test_invalid_timezone_is_rejected(self, client: TestClient) -> None:
         response = client.post(
             f"{API}/auth/register",
-            json={"email": "ana@example.com", "password": DEFAULT_PASSWORD, "timezone": "Mars/X"},
+            json=registration_body() | {"timezone": "Mars/X"},
         )
         assert response.status_code == 422
         assert_problem(response.json(), 422)
@@ -134,3 +128,35 @@ class TestSession:
         response = client.post(f"{API}/auth/logout")
         assert response.status_code == 204
         assert client.get(f"{API}/me").status_code == 401
+
+
+class TestLoginRateLimitBehindProxy:
+    """spec 004 US7: with one trusted proxy hop, the limit is per real client."""
+
+    @staticmethod
+    def _attempt(client: TestClient, forwarded_for: str) -> int:
+        return client.post(
+            f"{API}/auth/login",
+            json={"email": "ana@example.com", "password": "wrong-password-123"},
+            headers={"X-Forwarded-For": forwarded_for},
+        ).status_code
+
+    def test_two_clients_have_separate_counters(
+        self, app: FastAPI, client: TestClient, settings: Settings
+    ) -> None:
+        app.state.settings = settings.model_copy(update={"trusted_proxy_hops": 1})
+        register(client)
+
+        assert [self._attempt(client, "1.1.1.1") for _ in range(6)][-1] == 429
+        assert self._attempt(client, "2.2.2.2") == 401
+
+    def test_spoofing_the_left_entry_does_not_reset_the_counter(
+        self, app: FastAPI, client: TestClient, settings: Settings
+    ) -> None:
+        app.state.settings = settings.model_copy(update={"trusted_proxy_hops": 1})
+        register(client)
+
+        for _ in range(5):
+            self._attempt(client, "1.1.1.1")
+
+        assert self._attempt(client, "8.8.8.8, 1.1.1.1") == 429

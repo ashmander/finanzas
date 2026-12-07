@@ -24,7 +24,8 @@ REPO = Path(__file__).resolve().parents[3]
 CONTRACT = REPO / "specs/001-account-transactions/contracts/openapi.yaml"
 VOICE_CONTRACT = REPO / "specs/002-voice-entries/contracts/openapi.yaml"
 IMPLEMENTED_PATHS = (
-    r"^/(health|auth/(register|login|logout)|me|currencies"
+    # auth/register: superseded by the 004 delta (accepted_policy_version), tested below.
+    r"^/(health|auth/(login|logout)|me|currencies"
     r"|summary|accounts(/\{account_id\}(/(archive|unarchive|balance|transactions))?)?"
     r"|categories|transactions(/\{transaction_id\}(/void)?)?"
     r"|transfers(/\{transfer_id\}/void)?)$"
@@ -141,3 +142,37 @@ def test_every_problem_carries_the_reference_header_and_field(client: TestClient
     assert response.status_code == 401
     assert response.headers["x-request-id"] == "7K3F-9QXA"
     assert response.json()["reference"] == "7K3F-9QXA"
+
+
+# --- spec 004 delta (specs/004-production-deploy/contracts/openapi.yaml) -----------------------
+
+PRODUCTION_CONTRACT = REPO / "specs/004-production-deploy/contracts/openapi.yaml"
+
+
+@pytest.fixture
+def production_contract_schema(app: FastAPI) -> Any:
+    schema = schemathesis.openapi.from_path(PRODUCTION_CONTRACT)
+    schema.app = app
+    return schema
+
+
+production_schema = schemathesis.pytest.from_fixture("production_contract_schema")
+
+
+@production_schema.parametrize()
+@settings(max_examples=25, deadline=None, suppress_health_check=list(HealthCheck))
+def test_registration_and_policy_match_contract(case: Case[Any]) -> None:
+    case.call_and_validate(
+        base_url=f"http://testserver{API}",
+        excluded_checks=[schemathesis.checks.positive_data_acceptance],
+    )
+
+
+def test_registration_requires_the_accepted_policy_version(client: TestClient) -> None:
+    response = client.post(
+        f"{API}/auth/register", json={"email": "ana@example.com", "password": "x" * 12}
+    )
+
+    assert response.status_code == 422
+    fields = {e["field"] for e in response.json()["errors"]}
+    assert "accepted_policy_version" in fields

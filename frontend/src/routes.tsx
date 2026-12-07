@@ -5,6 +5,7 @@ import { AppLayout } from './features/auth/AppLayout'
 import { LoginPage } from './features/auth/LoginPage'
 import { RegisterPage } from './features/auth/RegisterPage'
 import { RequireAuth } from './features/auth/RequireAuth'
+import { PolicyPage } from './features/legal/PolicyPage'
 import { AccountHistoryPage } from './features/transactions/AccountHistoryPage'
 import { TransferPage } from './features/transfers/TransferPage'
 import { NewTransactionPage } from './features/transactions/NewTransactionPage'
@@ -19,6 +20,7 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
+      { path: '/privacidad', element: <PolicyPage /> },
       {
         element: <RequireAuth />,
         children: [

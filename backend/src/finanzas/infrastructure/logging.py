@@ -147,6 +147,15 @@ def merge_request_fields(
     return event_dict
 
 
+def add_severity(
+    _logger: object, method_name: str, event_dict: MutableMapping[str, Any]
+) -> MutableMapping[str, Any]:
+    """Cloud Logging maps `severity` in a JSON line to the entry's level (spec 004 R16)."""
+    level = str(event_dict.get("level") or method_name).upper()
+    event_dict["severity"] = "WARNING" if level == "WARN" else level
+    return event_dict
+
+
 def configure_logging(level: str = "INFO") -> None:
     logging.basicConfig(format="%(message)s", level=level, force=True)
     structlog.configure(
@@ -154,6 +163,7 @@ def configure_logging(level: str = "INFO") -> None:
             structlog.contextvars.merge_contextvars,
             merge_request_fields,
             structlog.processors.add_log_level,
+            add_severity,
             structlog.processors.TimeStamper(fmt="iso", utc=True),
             redact_sensitive,
             safe_exc_info,

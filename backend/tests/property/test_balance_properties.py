@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from finanzas.application.accounts import AccountService
 from finanzas.application.auth import AuthService
 from finanzas.application.balances import BalanceService
+from finanzas.application.data_policy import CURRENT_POLICY_VERSION
 from finanzas.application.transactions import TransactionService
 from finanzas.domain.money import Currency, Money
 from finanzas.domain.users import User
@@ -58,7 +59,7 @@ class Ledger:
             hasher=FakeHasher(),
             tokens=FakeTokens(),
             session_ttl=timedelta(days=1),
-        ).register(f"{uuid4()}@example.com", "correct horse battery")
+        ).register(f"{uuid4()}@example.com", "correct horse battery", CURRENT_POLICY_VERSION)
         self.accounts = AccountService(uow=self.uow, clock=self.clock)
         self.txs = TransactionService(uow=self.uow, clock=self.clock)
         self.balances = BalanceService(uow=self.uow, clock=self.clock)

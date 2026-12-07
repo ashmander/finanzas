@@ -12,6 +12,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 from finanzas.application.balances import BalanceAsOf, LedgerEntry, LedgerPage, Summary
+from finanzas.application.data_policy import DataPolicy
 from finanzas.domain.accounts import AccountType, AccountView
 from finanzas.domain.categories import Category, CategoryKind
 from finanzas.domain.money import Currency, Money
@@ -79,6 +80,58 @@ class Registration(Credentials):
     timezone: str | None = Field(
         default=None, max_length=64, description="Zona IANA; default America/Bogota"
     )
+    # spec 004 data-model.md › DataConsent.policy_version
+    accepted_policy_version: str = Field(
+        min_length=1,
+        max_length=32,
+        description="Versión de la política de datos que la persona leyó y autorizó",
+    )
+
+
+class DataPolicyControllerOut(ApiModel):
+    name: str
+    contact: str
+
+
+class DataPolicyProcessorOut(ApiModel):
+    name: str
+    purpose: str
+    country: str
+
+
+class DataPolicySectionOut(ApiModel):
+    id: str
+    title: str
+    paragraphs: list[str]
+
+
+class DataPolicyOut(ApiModel):
+    """spec 004 data-model.md › DataPolicy.version, DataPolicy.effective_date,
+    DataPolicy.controller, DataPolicy.processors, DataPolicy.sections."""
+
+    version: str
+    effective_date: date
+    controller: DataPolicyControllerOut
+    processors: list[DataPolicyProcessorOut]
+    sections: list[DataPolicySectionOut]
+
+    @classmethod
+    def from_policy(cls, policy: DataPolicy) -> DataPolicyOut:
+        return cls(
+            version=policy.version,
+            effective_date=policy.effective_date,
+            controller=DataPolicyControllerOut(
+                name=policy.controller.name, contact=policy.controller.contact
+            ),
+            processors=[
+                DataPolicyProcessorOut(name=p.name, purpose=p.purpose, country=p.country)
+                for p in policy.processors
+            ],
+            sections=[
+                DataPolicySectionOut(id=s.id, title=s.title, paragraphs=list(s.paragraphs))
+                for s in policy.sections
+            ],
+        )
 
 
 class UserOut(ApiModel):

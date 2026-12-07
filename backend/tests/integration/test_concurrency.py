@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from finanzas.application.accounts import AccountService
 from finanzas.application.auth import AuthService
+from finanzas.application.data_policy import CURRENT_POLICY_VERSION
 from finanzas.application.transactions import TransactionService
 from finanzas.domain.money import Money
 from finanzas.domain.users import User
@@ -59,7 +60,7 @@ def test_concurrent_records_keep_exact_balance(session_factory: sessionmaker[Ses
             hasher=FakeHasher(),
             tokens=FakeTokens(),
             session_ttl=timedelta(days=14),
-        ).register("ana@example.com", "correct horse battery")
+        ).register("ana@example.com", "correct horse battery", CURRENT_POLICY_VERSION)
         account_id: UUID = (
             AccountService(uow=uow, clock=clock)
             .create(user.id, name="Caja", type="cash", currency="COP", initial_balance="1000")
