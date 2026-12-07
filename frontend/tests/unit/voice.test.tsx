@@ -137,9 +137,15 @@ async function recordNote(user: ReturnType<typeof renderApp>['user'], ms = 2000)
 class FakeAudioContext {
   static level = 0.2 // RMS the fake microphone produces
   static instances = 0
+  /** iOS Safari: a context created outside a user gesture stays suspended. */
+  static stuckSuspended = false
   closed = false
+  state: 'running' | 'suspended' = FakeAudioContext.stuckSuspended ? 'suspended' : 'running'
   constructor() {
     FakeAudioContext.instances += 1
+  }
+  resume() {
+    return Promise.resolve()
   }
   createMediaStreamSource() {
     return { connect: vi.fn() }
@@ -762,6 +768,7 @@ describe('grabador sin envíos inútiles (spec 003 US5)', () => {
   beforeEach(() => {
     FakeAudioContext.level = 0.2
     FakeAudioContext.instances = 0
+    FakeAudioContext.stuckSuspended = false
   })
 
   const sentNotes = (calls: RecordedRequest[]) =>
@@ -833,6 +840,21 @@ describe('grabador sin envíos inútiles (spec 003 US5)', () => {
     expect(await screen.findByRole('button', { name: 'Grabar' })).toBeInTheDocument()
     expect(sentNotes(calls)).toHaveLength(0)
     expect(stopTrack).toHaveBeenCalled()
+  })
+
+  it('con el medidor suspendido (sin medición) se envía igual', async () => {
+    installMicrophone()
+    vi.stubGlobal('AudioContext', FakeAudioContext)
+    FakeAudioContext.stuckSuspended = true
+    FakeAudioContext.level = 0 // a suspended analyser reads zeros
+    const calls = voiceApi()
+    const { user } = renderApp('/voice')
+
+    await recordNote(user, 3000)
+
+    await waitFor(() => {
+      expect(sentNotes(calls)).toHaveLength(1)
+    })
   })
 
   it('sin Web Audio en el navegador se omite la medición y se envía', async () => {

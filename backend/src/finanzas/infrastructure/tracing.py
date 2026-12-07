@@ -199,8 +199,11 @@ def parse_note_id(note_id: str) -> SpanContext | None:
 def browser_family(user_agent: str) -> tuple[str, bool]:
     """Reduce a User-Agent to a family and a mobile flag; the full string is never kept."""
     mobile = "Mobile" in user_agent or "Android" in user_agent
-    if "Edg/" in user_agent:
+    if any(token in user_agent for token in ("Edg/", "EdgA/", "EdgiOS/")):
         return "edge", mobile
+    # Chromium-based but not Chrome: keep them out of the "chrome" numbers.
+    if "OPR/" in user_agent or "SamsungBrowser/" in user_agent:
+        return "other", mobile
     if "Firefox/" in user_agent or "FxiOS/" in user_agent:
         return "firefox", mobile
     if "Chrome/" in user_agent or "CriOS/" in user_agent:

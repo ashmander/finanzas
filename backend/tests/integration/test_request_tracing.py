@@ -118,6 +118,24 @@ def test_success_logs_one_line_and_one_root_span_with_db_children(
     assert all("db.statement" in (s.attributes or {}) for s in children)
 
 
+def test_user_id_reaches_the_endpoint_log_lines_too(
+    client: TestClient, logs: pytest.LogCaptureFixture
+) -> None:
+    """FR-003: not only the `request` line. The session dependency is sync, so FastAPI runs it
+    on a copy of the context; the user id must still reach the endpoint's own lines."""
+    register_and_login(client)
+    response = client.post(
+        f"{API}/voice-drafts/0123456789abcdef0123456789abcdef-0123456789abcdef/outcome",
+        json={"outcome": "discarded", "corrected_fields": []},
+    )
+    assert response.status_code == 204
+    ref = response.headers["x-request-id"]
+
+    events = [json.loads(r.getMessage()) for r in logs.records if r.getMessage().startswith("{")]
+    (outcome,) = [e for e in events if e.get("event") == "voice_outcome" and e["ref"] == ref]
+    assert outcome["user_id"] == line_for(logs, ref)["user_id"]
+
+
 def test_business_error_says_which_rule_and_where(
     client: TestClient, logs: pytest.LogCaptureFixture, span_exporter: InMemorySpanExporter
 ) -> None:
@@ -214,6 +232,19 @@ def test_route_is_a_template_without_ids(
     line = line_for(logs, response.headers["x-request-id"])
     assert line["route"] == "/api/v1/accounts/{account_id}/balance"
     assert account not in json.dumps(line)
+
+
+def test_unmatched_route_span_name_carries_no_path(
+    client: TestClient, span_exporter: InMemorySpanExporter
+) -> None:
+    register_and_login(client)
+    secret_id = "0193a000-0000-7000-8000-00000000abcd"
+    response = client.get(f"{API}/accounts/{secret_id}/no-such-thing")
+    assert response.status_code == 404
+
+    root = root_for(span_exporter, response.headers["x-request-id"])
+    assert root.name == "HTTP GET"
+    assert secret_id not in root.name
 
 
 class _BrokenExporter(SpanExporter):

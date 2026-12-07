@@ -13,6 +13,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from difflib import SequenceMatcher
 from enum import StrEnum
 from types import MappingProxyType
 from uuid import UUID
@@ -176,17 +177,59 @@ class Interpretation:
     description: str | None
 
 
+# Words that never tell two accounts apart: "Cuenta de Nequi" and "Cuenta de Daviplata"
+# share "de", and a note saying "de" names neither.
+_FILLER_WORDS = frozenset(
+    {
+        "a",
+        "al",
+        "con",
+        "de",
+        "del",
+        "el",
+        "en",
+        "la",
+        "las",
+        "lo",
+        "los",
+        "mi",
+        "mis",
+        "para",
+        "por",
+        "su",
+        "sus",
+        "tu",
+        "tus",
+        "un",
+        "una",
+        "y",
+    }
+)
+# A said word this close to a distinguishing word names it ("ahorro" → "ahorros",
+# "neki" → "nequi"): the code only overrides the model when nothing comes close.
+_SIMILAR_WORD_RATIO = 0.6
+
+
 def _words(text: str) -> frozenset[str]:
-    """Lowercase words without accents: "Bancolombia Ahorros" → {"bancolombia", "ahorros"}."""
+    """Lowercase words without accents or filler: "Bancolombia Ahorros" → {"bancolombia",
+    "ahorros"}."""
     plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
-    return frozenset(re.findall(r"[a-z0-9]+", plain))
+    return frozenset(re.findall(r"[a-z0-9]+", plain)) - _FILLER_WORDS
+
+
+def _resembles_any(words: frozenset[str], said: frozenset[str]) -> bool:
+    return any(
+        SequenceMatcher(None, word, spoken).ratio() >= _SIMILAR_WORD_RATIO
+        for word in words
+        for spoken in said
+    )
 
 
 def _is_ambiguous(ref: str | None, said: frozenset[str], context: InterpretationContext) -> bool:
     """The note only names what the chosen account shares with another one (spec 003 US4).
 
     "con Bancolombia" when the user has "Bancolombia Ahorros" and "Bancolombia Corriente":
-    "bancolombia" is in both names and nothing that tells them apart was said.
+    "bancolombia" is in both names and nothing close to "ahorros" or "corriente" was said.
     """
     chosen = context.account(ref)
     if chosen is None:
@@ -196,7 +239,7 @@ def _is_ambiguous(ref: str | None, said: frozenset[str], context: Interpretation
         return False  # named in full
     for other in context.accounts:
         shared = name & _words(other.name)
-        if other.ref != ref and shared & said and not (name - shared) & said:
+        if other.ref != ref and shared & said and not _resembles_any(name - shared, said):
             return True
     return False
 

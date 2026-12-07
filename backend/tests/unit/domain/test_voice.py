@@ -432,6 +432,18 @@ def _expense(account_ref: str | None) -> Interpretation:
         (("Nu", "Bancolombia"), "pagué con la Nube", "b1", "b1"),
         (("Nu", "Bancolombia"), "pagué algo", None, None),
         (("Nu", "Bancolombia"), "con una cuenta nueva", "unknown", "unknown"),
+        # Filler words are not names: "de" in both does not make them ambiguous.
+        (
+            ("Cuenta de Nequi", "Cuenta de Daviplata"),
+            "pagué 20 mil de almuerzo con Neki",
+            "b1",
+            "b1",
+        ),
+        (("Tarjeta de crédito", "Cuenta de ahorros"), "pagué 30 mil de taxi con la TC", "b1", "b1"),
+        # Close enough to the distinguishing word (plural, misheard): the model's pick stands.
+        (("Bancolombia Ahorros", "Bancolombia Corriente"), "con bancolombia ahorro", "b1", "b1"),
+        (("Cuenta Nequi", "Cuenta Daviplata"), "con la cuenta Neki", "b1", "b1"),
+        (("Cuenta Nequi", "Cuenta Daviplata"), "con la cuenta", "b1", None),
     ],
 )
 def test_drop_ambiguous_accounts(

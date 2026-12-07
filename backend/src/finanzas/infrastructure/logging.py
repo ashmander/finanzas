@@ -13,6 +13,7 @@ import sys
 import time
 import traceback
 from collections.abc import Awaitable, Callable, MutableMapping
+from contextvars import ContextVar
 from types import TracebackType
 from typing import Any
 
@@ -122,11 +123,36 @@ def error_where(exc: BaseException, package: str = "finanzas") -> str | None:
     return where
 
 
+# Fields of the current request that a sync dependency learns (user_id). FastAPI runs sync
+# dependencies and endpoints in a thread on a COPY of the context, so a structlog
+# `bind_contextvars` there is lost. The middleware sets one dict per request; every copy
+# shares that same object, so what the dependency writes reaches every later log line.
+_request_fields: ContextVar[dict[str, str] | None] = ContextVar(
+    "finanzas_request_fields", default=None
+)
+
+
+def bind_request_user(user_id: str) -> None:
+    """Add the pseudonymous user id to every log line of the current request (FR-003)."""
+    fields = _request_fields.get()
+    if fields is not None:
+        fields["user_id"] = user_id
+
+
+def merge_request_fields(
+    _logger: Any, _method: str, event_dict: MutableMapping[str, Any]
+) -> MutableMapping[str, Any]:
+    for key, value in (_request_fields.get() or {}).items():
+        event_dict.setdefault(key, value)
+    return event_dict
+
+
 def configure_logging(level: str = "INFO") -> None:
     logging.basicConfig(format="%(message)s", level=level, force=True)
     structlog.configure(
         processors=[
             structlog.contextvars.merge_contextvars,
+            merge_request_fields,
             structlog.processors.add_log_level,
             structlog.processors.TimeStamper(fmt="iso", utc=True),
             redact_sensitive,
@@ -159,10 +185,13 @@ async def request_context_middleware(
     request.state.ref = ref
     structlog.contextvars.clear_contextvars()
     structlog.contextvars.bind_contextvars(ref=ref)
+    _request_fields.set({})
 
     start = time.perf_counter()
     with tracing.span(
-        f"{request.method} {request.url.path}",
+        # Only the method until a route template is known (_record renames it): a concrete
+        # path (unmatched route, 404) would carry ids into the trace.
+        f"HTTP {request.method}",
         {
             "openinference.span.kind": "CHAIN",
             "request.ref": ref,

@@ -49,14 +49,21 @@ function meterFor(stream: MediaStream): LevelMeter {
     context.createMediaStreamSource(stream).connect(analyser)
     const samples = new Float32Array(analyser.fftSize)
     let loudest = 0
+    // Created after `await getUserMedia`, the user gesture may have expired: some browsers
+    // (iOS Safari) then start the context suspended and the analyser only reads zeros.
+    // Try to resume it; samples count only while it runs, and with none it never blocks.
+    let measured = false
+    if (context.state === 'suspended') void context.resume().catch(() => undefined)
     const timer = window.setInterval(() => {
+      if (context.state !== 'running') return
       analyser.getFloatTimeDomainData(samples)
       let sum = 0
       for (const sample of samples) sum += sample * sample
       loudest = Math.max(loudest, Math.sqrt(sum / samples.length))
+      measured = true
     }, LEVEL_SAMPLE_MS)
     return {
-      max: () => loudest,
+      max: () => (measured ? loudest : Infinity),
       close: () => {
         window.clearInterval(timer)
         void context.close()

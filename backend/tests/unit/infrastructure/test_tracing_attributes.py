@@ -156,6 +156,30 @@ def test_exception_inside_span_does_not_copy_its_message(exporter: InMemorySpanE
             "edge",
             False,
         ),
+        (
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/131.0.0.0 Mobile Safari/537.36 EdgA/131.0.0.0",
+            "edge",
+            True,
+        ),
+        (
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 "
+            "(KHTML, like Gecko) Version/18.0 EdgiOS/131.0.0.0 Mobile/15E148 Safari/605.1.15",
+            "edge",
+            True,
+        ),
+        (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/131.0.0.0 Safari/537.36 OPR/116.0.0.0",
+            "other",
+            False,
+        ),
+        (
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) "
+            "SamsungBrowser/27.0 Chrome/125.0.0.0 Mobile Safari/537.36",
+            "other",
+            True,
+        ),
         ("curl/8.7.1", "other", False),
         ("", "other", False),
     ],
