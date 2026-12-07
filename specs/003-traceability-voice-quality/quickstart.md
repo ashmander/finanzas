@@ -69,9 +69,9 @@ los logs no devuelve nada (no llegó).
    **Esperado**: `voice.draft` con `client.browser`, `audio.duration_bucket`,
    `transcript.words`, `draft.*`, `context.*`; hijos `voice.transcribe` y `voice.interpret`
    con `llm.model_name`, `prompt.version`, tokens y **costo** calculado por Phoenix.
-3. Busca `name == "voice.outcome"`. **Esperado**: `outcome=confirmed`,
+3. Busca `name == "voice.outcome"`. **Esperado**: `voice.decision=confirmed`,
    `corrected.category=true`, `corrected.count=1` y un link a la nota.
-4. Graba otra nota y descártala. **Esperado**: `voice.outcome` con `outcome=discarded`.
+4. Graba otra nota y descártala. **Esperado**: `voice.outcome` con `voice.decision=discarded`.
 
 Si Phoenix no muestra costo para el modelo de STT: *Settings › Models › Add*, con el patrón del
 modelo y su precio por 1M de tokens.

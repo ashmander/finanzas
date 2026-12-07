@@ -8,6 +8,10 @@ aquí se descarta (lista blanca, FR-009, SC-004).
 
 ## Reglas generales
 
+- `outcome` solo existe en la línea de log y el span raíz (`ok` · `business_error` ·
+  `unexpected_error`). Los spans de voz usan `voice.result`, `provider.result` y
+  `voice.decision`, para que filtrar por un nombre nunca mezcle significados.
+
 - **Prohibido** en cualquier campo: montos, saldos, descripciones, nombres de cuenta o
   categoría, email, contraseñas, tokens, cookies, transcripciones, prompts, URL con query,
   User-Agent completo y mensajes de excepciones que no son de dominio.
@@ -88,8 +92,8 @@ Hijos: spans de SQLAlchemy (sentencia parametrizada, sin valores) y spans de voz
 | `draft.account_resolved` | bool | cuenta (u origen y destino) a una existente |
 | `draft.category_resolved` | bool | |
 | `draft.notice_count` | int | existente (`notice_count`) |
-| `outcome` | enum | `draft` · `clarification` · `unsupported` · `silence` · `error` |
-| `error.code` | string | si `outcome=error` |
+| `voice.result` | enum | `draft` · `clarification` · `unsupported` · `silence` · `error` (antes `outcome`) |
+| `error.code` | string | si `voice.result=error` |
 
 ### `voice.transcribe` (hijo de `voice.draft`)
 
@@ -102,7 +106,7 @@ Hijos: spans de SQLAlchemy (sentencia parametrizada, sin valores) y spans de voz
 | `llm.token_count.prompt` / `.completion` / `.total` | tokens |
 | `llm.token_count.prompt_details.audio` | tokens de audio, si el proveedor los da |
 | `audio.provider_ms` | duración que factura el proveedor (antes `audio_ms`), si la reporta |
-| `latency_ms`, `outcome` (`ok` · `empty` · `error`), `error.code` | existentes |
+| `provider.result` (`ok` · `empty` · `error`, antes `outcome`), `latency_ms`, `error.code` | |
 
 ### `voice.interpret` (hijo de `voice.draft`)
 
@@ -114,7 +118,7 @@ Hijos: spans de SQLAlchemy (sentencia parametrizada, sin valores) y spans de voz
 | `prompt.version` | `PROMPT_VERSION` |
 | `schema.version` | `SCHEMA_VERSION` |
 | `llm.token_count.prompt` / `.completion` / `.total` | tokens |
-| `latency_ms`, `kind`, `outcome`, `error.code` | existentes |
+| `provider.result` (`ok` · `error`, antes `outcome`), `latency_ms`, `kind`, `error.code` | |
 
 **Nunca**: `input.value`, `output.value`, `llm.input_messages`, `llm.output_messages`,
 `llm.invocation_parameters` (incluiría el esquema con refs, que no es sensible pero sí
@@ -126,7 +130,7 @@ voluminoso).
 |---|---|---|
 | `voice.note_id` | string | une con `voice.draft` |
 | `user.id` | UUID | |
-| `outcome` | enum | `confirmed` · `discarded` |
+| `voice.decision` | enum | `confirmed` · `discarded` |
 | `corrected.count` | int | 0..7 |
 | `corrected.kind` … `corrected.category` | bool | uno por campo de `CorrectableField` |
 | link OTel | → `voice.draft` | |

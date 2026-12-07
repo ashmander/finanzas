@@ -50,14 +50,14 @@ historias. **Bloquea** US1–US3.
 
 ### Implementación
 
-- [ ] T006 Implementar `new_request_ref(rand)` y su uso en `request_context_middleware` en backend/src/finanzas/infrastructure/logging.py: contextvar `ref` (renombra `request_id`, data-model.md › 2. Línea de log.ref) y header `X-Request-ID` de respuesta con la misma ref (research.md › R1). Actualizar todos los usos de `request_id` (`grep -rn request_id backend frontend`), incluidos backend/tests/integration/test_log_redaction.py y los tests de plataforma
+- [ ] T006 Implementar `new_request_ref(rand)` y su uso en `request_context_middleware` en backend/src/finanzas/infrastructure/logging.py: contextvar `ref` (renombra `request_id`, data-model.md › 2. Línea de log.ref) y header `X-Request-ID` de respuesta con la misma ref (research.md › R1). Guardar además la ref en `request.state.ref`, que sobrevive fuera del middleware (lo usa T009). Actualizar todos los usos de `request_id` (`grep -rn request_id backend frontend`), incluidos backend/tests/integration/test_log_redaction.py y los tests de plataforma
 - [ ] T007 Ampliar backend/src/finanzas/infrastructure/tracing.py:
-  - `ALLOWED_ATTRIBUTES` = catálogo de data-model.md §3–§4, renombrando `audio_bytes` → `audio.bytes`, `notice_count` → `draft.notice_count`, `error_code` → `error.code`, `audio_ms` → `audio.provider_ms` en `voice.transcribe` (data-model.md › voice.transcribe.audio.provider_ms), para que no se pierda ningún atributo existente;
+  - `ALLOWED_ATTRIBUTES` = catálogo de data-model.md §3–§4, renombrando `audio_bytes` → `audio.bytes`, `notice_count` → `draft.notice_count`, `error_code` → `error.code`, `outcome` → `voice.result` / `provider.result` / `voice.decision` según el span (data-model.md › Reglas generales), `audio_ms` → `audio.provider_ms` en `voice.transcribe` (data-model.md › voice.transcribe.audio.provider_ms), para que no se pierda ningún atributo existente;
   - helper genérico `span(name, kind, **attrs)` que reemplaza `voice_span`, manteniendo el wrapper que filtra;
   - `browser_family()`, `duration_bucket(ms)` (data-model.md › voice.draft.audio.duration_bucket) y `current_note_id()` (data-model.md › 5. note_id).
   - Actualizar los llamadores existentes (application/voice.py, api/routes/voice.py, infrastructure/ai/*.py) sin cambiar su comportamiento.
 - [ ] T008 Crear `instrument_engine(engine)` en backend/src/finanzas/infrastructure/tracing.py: instrumenta con `SQLAlchemyInstrumentor().instrument(engine=..., tracer_provider=<proveedor activo>, enable_commenter=False)` **siempre que haya un proveedor activo**, sea el de Phoenix (`setup_tracing`) o el de los tests (`use_provider`). Sin proveedor no hace nada. Llamarlo desde `create_app` en backend/src/finanzas/main.py después de configurar el tracing. En backend/tests/conftest.py, el fixture del exportador en memoria instala el proveedor **antes** de crear la app, para que T011/T012 vean los spans de DB (research.md › R3)
-- [ ] T009 Agregar `reference: str | None` a `Problem` en backend/src/finanzas/api/schemas.py y rellenarlo en `problem_response` de backend/src/finanzas/api/errors.py con la ref del contexto (data-model.md › 5. Problem.reference). Incluye el 413 del middleware de backend/src/finanzas/main.py
+- [ ] T009 Agregar `reference: str | None` a `Problem` en backend/src/finanzas/api/schemas.py y rellenarlo en `problem_response` de backend/src/finanzas/api/errors.py con `request.state.ref` (data-model.md › 5. Problem.reference). `problem_response` pone además el header `X-Request-ID` con la misma ref, así el 500 (respondido por `ServerErrorMiddleware`, fuera del middleware de contexto) también lo trae. Incluye el 413 del middleware de backend/src/finanzas/main.py
 - [ ] T010 Regenerar el cliente TS (`pnpm gen:api`) en frontend/src/api/schema.d.ts con el delta de contracts/openapi.yaml, y agregar los casos de contrato 003 en backend/tests/contract/test_openapi_contract.py (Problem.reference, header X-Request-ID, VoiceDraftResult.note_id, POST /voice-drafts/{note_id}/outcome)
 
 **Checkpoint**: todas las respuestas de error traen `reference`; los tests T003–T005 pasan.
@@ -98,7 +98,8 @@ código visible → `jq` por `ref` y filtro en Phoenix muestran `create_transfer
   - con `ApiError`, muestra mensaje + `Código: XXXX-XXXX · <hora local>`;
   - con `NetworkError`, muestra el mensaje de "no se pudo conectar" + código;
   - sin error no renderiza nada;
-  - el código es texto seleccionable dentro del `role="alert"`.
+  - el código es texto seleccionable dentro del `role="alert"`;
+  - determinista: zona horaria fija (`TZ=America/Bogota` en el setup de Vitest) y `occurredAt` fijo; no se usa el reloj real.
 - [ ] T016 [P] [US1] Test E2E en frontend/tests/e2e/errors.spec.ts: transferencia rechazada (API simulada con 422 + `reference`) muestra el código; red caída muestra el mensaje de conexión con código
 
 ### Implementación
@@ -134,7 +135,7 @@ al confirmar o descartar, los campos corregidos, todo sin contenido.
 ### Tests primero (deben fallar)
 
 - [ ] T025 [P] [US2] Ampliar backend/tests/integration/test_voice_redaction.py (exportador en memoria, fakes):
-  - `voice.draft` tiene todos los atributos de data-model.md › voice.draft, incluidos `transcript.words`, `draft.null_fields`, `draft.account_resolved` y `outcome=silence` para transcripción vacía;
+  - `voice.draft` tiene todos los atributos de data-model.md › voice.draft, incluidos `transcript.words`, `draft.null_fields`, `draft.account_resolved` y `voice.result=silence` para transcripción vacía;
   - `voice.transcribe` y `voice.interpret` tienen los atributos OpenInference de data-model.md › voice.transcribe / voice.interpret;
   - ningún span tiene la transcripción, ni nombres de cuenta, ni el prompt.
 - [ ] T026 [P] [US2] Ampliar backend/tests/unit/infrastructure/test_openai_adapters.py:
@@ -183,7 +184,7 @@ alarma.
 - [ ] T038 [US3] Crear backend/evals/voice/drift_report.py (`python -m evals.voice.drift_report --since 7d [--annotate]`):
   - lee spans de Phoenix con `arize-phoenix-client`;
   - usa `compute_rates()` e imprime una tabla markdown;
-  - con `--annotate`, escribe la anotación `correction` (score = `corrected.count`, label = outcome) en cada span `voice.draft` (research.md › R8).
+  - con `--annotate`, escribe la anotación `correction` (score = `corrected.count`, label = `voice.decision`) en cada span `voice.draft` (research.md › R8).
 - [ ] T039 [P] [US3] Crear backend/evals/voice/README.md con el procedimiento ante alarma (FR-014):
   - cuándo: tasa de un campo > 2× la del periodo anterior, reporte de usuario o cambio de modelo;
   - cómo: correr `drift_report`, luego `run_eval`, y comparar con `results/` anteriores;
@@ -268,7 +269,7 @@ salvo con Enviar.
 ## Phase 9: Polish & Cross-Cutting Concerns
 
 - [ ] T051 [P] Agregar a frontend/tests/e2e/a11y.spec.ts el estado de error con código y los estados `limit-reached`/`no-voice` del grabador (axe)
-- [ ] T052 [P] Medir SC-009: duración media de 200 requests (`GET /accounts`, `POST /transactions`) con y sin tracing contra Phoenix local; sobrecarga ≤ 5 %. Anotarlo en specs/003-traceability-voice-quality/quickstart.md › notas de validación
+- [ ] T052 [P] Medir SC-009: duración media de 200 requests (`GET /accounts`, `POST /transactions`) con y sin tracing contra Phoenix local; sobrecarga ≤ 5 %. Anotarlo en una sección nueva "Resultados de validación" al final de specs/003-traceability-voice-quality/quickstart.md
 - [ ] T053 [P] Actualizar README.md (sección "Depurar un reporte": código, `jq`, filtros de Phoenix y precios de modelos en Phoenix) y CHANGELOG.md (código de referencia en errores, grabador mejorado, reglas de interpretación)
 - [ ] T054 [P] Actualizar docs/adr/0005-proteccion-datos.md: telemetría de todas las operaciones, `user.id` seudónimo, retención de 90 días y lo que nunca se registra (data-model.md › Reglas generales)
 - [ ] T055 Correr los quality gates completos (ruff, mypy, pytest con cobertura ≥ 90 % dominio y ≥ 80 % global, pip-audit, lint/typecheck/vitest/build/pnpm audit, Playwright) y validar a mano quickstart.md › Escenarios 1–9

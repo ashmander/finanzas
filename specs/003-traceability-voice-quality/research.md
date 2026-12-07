@@ -144,8 +144,9 @@ completo ayuda a identificar el dispositivo).
   `note_id`) para saltar de uno a otro en Phoenix.
 - Los campos corregidos los **calcula el cliente**, que tiene el borrador y el formulario
   final. Es una enumeración cerrada y el servidor rechaza nombres desconocidos (422).
-- Si la confirmación ocurre sin `note_id` (recarga), el cliente no envía nada. El caso límite
-  "voz sin nota enlazada" se cubre así: no hay métrica, en vez de una métrica falsa.
+- Si la confirmación ocurre sin `note_id` (recarga u otra sesión), el cliente no envía nada:
+  el caso límite "confirmación tras perder el enlace" queda sin métrica, en vez de con una
+  métrica falsa.
 
 **Rationale**: no cambia el contrato de 001 (`POST /transactions` / `/transfers`), no
 persiste estado y no acopla el backend a la API de Phoenix. Un usuario que falsifique el body
