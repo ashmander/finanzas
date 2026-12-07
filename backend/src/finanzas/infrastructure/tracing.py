@@ -11,6 +11,8 @@ with the in-memory exporter of the tests, and with tracing switched off (no-op).
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
 import re
 from collections.abc import Iterator, Mapping
@@ -181,6 +183,29 @@ def current_note_id() -> str:
     if context.is_valid:
         return f"{context.trace_id:032x}-{context.span_id:016x}"
     return f"{os.urandom(16).hex()}-{os.urandom(8).hex()}"
+
+
+_SIGNED_NOTE_ID = re.compile(r"^([0-9a-f]{32}-[0-9a-f]{16})\.([0-9a-f]{32})$")
+
+
+def _note_mac(note_id: str, user_id: str, key: bytes) -> str:
+    message = f"voice-note:{user_id}:{note_id}".encode()
+    return hmac.new(key, message, hashlib.sha256).hexdigest()[:32]
+
+
+def sign_note_id(note_id: str, user_id: str, key: bytes) -> str:
+    """What the browser receives: the note id plus a MAC bound to its user, so a user can only
+    report the outcome of their own notes. Spans keep the plain note id."""
+    return f"{note_id}.{_note_mac(note_id, user_id, key)}"
+
+
+def verify_note_id(token: str, user_id: str, key: bytes) -> str | None:
+    """The plain note id if `token` was signed for `user_id`; otherwise None."""
+    match = _SIGNED_NOTE_ID.fullmatch(token)
+    if not match:
+        return None
+    note_id, mac = match.groups()
+    return note_id if hmac.compare_digest(mac, _note_mac(note_id, user_id, key)) else None
 
 
 def parse_note_id(note_id: str) -> SpanContext | None:

@@ -90,7 +90,7 @@ falla.
 | Atributo | Tipo | Valores |
 |---|---|---|
 | `openinference.span.kind` | const | `CHAIN` |
-| `voice.note_id` | string | `{trace_id}-{span_id}` |
+| `voice.note_id` | string | `{trace_id}-{span_id}` (sin la firma que recibe el navegador) |
 | `client.browser` | enum | `chrome` · `safari` · `firefox` · `edge` · `other` |
 | `client.mobile` | bool | |
 | `audio.mime` | string | MIME base (`audio/webm`) |

@@ -119,13 +119,16 @@ def test_success_logs_one_line_and_one_root_span_with_db_children(
 
 
 def test_user_id_reaches_the_endpoint_log_lines_too(
-    client: TestClient, logs: pytest.LogCaptureFixture
+    app: FastAPI, client: TestClient, logs: pytest.LogCaptureFixture
 ) -> None:
     """FR-003: not only the `request` line. The session dependency is sync, so FastAPI runs it
     on a copy of the context; the user id must still reach the endpoint's own lines."""
     register_and_login(client)
+    user_id = line_for(logs, client.get(f"{API}/accounts").headers["x-request-id"])["user_id"]
+    plain = "0123456789abcdef0123456789abcdef-0123456789abcdef"
+    note_id = tracing.sign_note_id(plain, user_id, app.state.note_id_key)
     response = client.post(
-        f"{API}/voice-drafts/0123456789abcdef0123456789abcdef-0123456789abcdef/outcome",
+        f"{API}/voice-drafts/{note_id}/outcome",
         json={"outcome": "discarded", "corrected_fields": []},
     )
     assert response.status_code == 204

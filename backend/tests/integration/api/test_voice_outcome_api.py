@@ -11,11 +11,15 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from pydantic import SecretStr
 
+from finanzas.config import Settings
+from finanzas.main import create_app
 from tests.fakes import FakeEntryInterpreter, FakeSpeechToText, interpretation
 from tests.helpers import API, register_and_login
 
-NOTE_ID = re.compile(r"^[0-9a-f]{32}-[0-9a-f]{16}$")
+NOTE_ID = re.compile(r"^[0-9a-f]{32}-[0-9a-f]{16}\.[0-9a-f]{32}$")
+UNSIGNED = "a" * 32 + "-" + "b" * 16 + "." + "c" * 32
 
 
 def _note(app: FastAPI, client: TestClient) -> dict[str, Any]:
@@ -56,7 +60,7 @@ def test_confirmed_outcome_emits_a_linked_span_and_keeps_the_quota(
     (draft,) = [s for s in span_exporter.get_finished_spans() if s.name == "voice.draft"]
     (outcome,) = [s for s in span_exporter.get_finished_spans() if s.name == "voice.outcome"]
     attrs = dict(outcome.attributes or {})
-    assert attrs["voice.note_id"] == note["note_id"]
+    assert attrs["voice.note_id"] == note["note_id"].split(".")[0]  # spans: without the MAC
     assert attrs["voice.decision"] == "confirmed"
     assert attrs["corrected.count"] == 2
     assert attrs["corrected.category"] is True
@@ -99,12 +103,14 @@ def test_discarded_outcome(
 )
 def test_invalid_bodies_are_rejected(client: TestClient, body: dict[str, object]) -> None:
     register_and_login(client)
-    note_id = "a" * 32 + "-" + "b" * 16
-    response = client.post(f"{API}/voice-drafts/{note_id}/outcome", json=body)
+    response = client.post(f"{API}/voice-drafts/{UNSIGNED}/outcome", json=body)
     assert response.status_code == 422
 
 
-@pytest.mark.parametrize("note_id", ["xyz", "A" * 32 + "-" + "b" * 16, "0" * 32 + "-" + "0" * 16])
+@pytest.mark.parametrize(
+    "note_id",
+    ["xyz", "a" * 32 + "-" + "b" * 16, "A" * 32 + "-" + "b" * 16 + "." + "c" * 32],
+)
 def test_malformed_note_id_is_rejected(client: TestClient, note_id: str) -> None:
     register_and_login(client)
     response = client.post(
@@ -115,9 +121,57 @@ def test_malformed_note_id_is_rejected(client: TestClient, note_id: str) -> None
 
 
 def test_requires_session_and_csrf(client: TestClient) -> None:
-    note_id = "a" * 32 + "-" + "b" * 16
+    note_id = UNSIGNED
     body = {"outcome": "confirmed", "corrected_fields": []}
     assert client.post(f"{API}/voice-drafts/{note_id}/outcome", json=body).status_code == 401
     register_and_login(client)
     del client.headers["X-CSRF-Token"]
     assert client.post(f"{API}/voice-drafts/{note_id}/outcome", json=body).status_code == 403
+
+
+# --- only the note's own user may report it (signed note id) ---------------------------------
+
+
+def test_another_users_note_is_not_found(
+    app: FastAPI, client: TestClient, span_exporter: InMemorySpanExporter
+) -> None:
+    register_and_login(client, email="ana@example.com")
+    note = _note(app, client)
+    client.cookies.clear()
+    register_and_login(client, email="beto@example.com")
+
+    response = client.post(
+        f"{API}/voice-drafts/{note['note_id']}/outcome",
+        json={"outcome": "discarded", "corrected_fields": []},
+    )
+
+    assert response.status_code == 404
+    assert not [s for s in span_exporter.get_finished_spans() if s.name == "voice.outcome"]
+
+
+def test_a_tampered_note_id_is_not_found(app: FastAPI, client: TestClient) -> None:
+    register_and_login(client)
+    note_id = _note(app, client)["note_id"]
+    tampered = note_id[:-1] + ("0" if note_id[-1] != "0" else "1")
+
+    response = client.post(
+        f"{API}/voice-drafts/{tampered}/outcome",
+        json={"outcome": "confirmed", "corrected_fields": []},
+    )
+
+    assert response.status_code == 404
+
+
+def test_production_requires_a_note_secret() -> None:
+    settings = Settings(env="production", database_url="sqlite://", cookie_secure=True)
+    with pytest.raises(RuntimeError, match="FINANZAS_VOICE_NOTE_SECRET"):
+        create_app(settings)
+
+
+def test_the_configured_secret_signs_note_ids() -> None:
+    settings = Settings(env="test", database_url="sqlite://", voice_note_secret=SecretStr("s3cret"))
+    application = create_app(settings)
+    try:
+        assert application.state.note_id_key == b"s3cret"
+    finally:
+        application.state.engine.dispose()

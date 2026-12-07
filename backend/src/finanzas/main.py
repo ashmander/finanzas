@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
 
@@ -96,6 +97,9 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
         redoc_url=None,
     )
 
+    if is_prod and settings.voice_note_secret is None:
+        raise RuntimeError("FINANZAS_VOICE_NOTE_SECRET is required in production")
+
     engine = create_db_engine(settings.database_url)
     instrument_engine(engine)
     app.state.settings = settings
@@ -116,6 +120,8 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
     app.state.voice_outcome_limiter = FixedWindowRateLimiter(
         max_attempts=30, window=timedelta(minutes=1), now=clock.now
     )
+    secret = settings.voice_note_secret
+    app.state.note_id_key = secret.get_secret_value().encode() if secret else os.urandom(32)
     app.state.speech_to_text = build_speech_to_text(settings)
     app.state.entry_interpreter = build_entry_interpreter(settings)
     setup_tracing(settings.otel_endpoint)

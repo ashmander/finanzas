@@ -31,7 +31,7 @@ from finanzas.application.voice import (
     VoiceQuota,
     base_mime_type,
 )
-from finanzas.domain.errors import AudioUnintelligibleError, DomainError
+from finanzas.domain.errors import AudioUnintelligibleError, DomainError, NotFoundError
 from finanzas.domain.ports import EntryInterpreter, SpeechToText
 from finanzas.domain.voice import VoiceDraft, VoiceDraftKind
 from finanzas.infrastructure.logging import get_logger
@@ -41,7 +41,9 @@ from finanzas.infrastructure.tracing import (
     current_note_id,
     duration_bucket,
     parse_note_id,
+    sign_note_id,
     span,
+    verify_note_id,
 )
 
 router = APIRouter(tags=["voice"])
@@ -131,7 +133,7 @@ def create_voice_draft(
         transcript=result.transcript,
         draft=VoiceDraftOut.from_draft(result.draft),
         quota=_quota_out(result.quota),
-        note_id=note_id,
+        note_id=sign_note_id(note_id, str(user.id), request.app.state.note_id_key),
     )
 
 
@@ -186,7 +188,14 @@ def _resolution(draft: VoiceDraft) -> dict[str, AttributeValue | None]:
     "/voice-drafts/{note_id}/outcome",
     status_code=204,
     summary="Registrar si el borrador de voz se confirmó o descartó (spec 003 FR-012)",
-    responses={400: _problem, 401: _problem, 403: _problem, 422: _problem, 429: _problem},
+    responses={
+        400: _problem,
+        401: _problem,
+        403: _problem,
+        404: _problem,
+        422: _problem,
+        429: _problem,
+    },
 )
 def record_voice_outcome(
     request: Request,
@@ -194,8 +203,13 @@ def record_voice_outcome(
     body: VoiceDraftOutcomeIn,
     note_id: Annotated[str, Path(pattern=NOTE_ID_PATTERN)],
 ) -> Response:
-    """Telemetry only: no value is received, nothing is persisted, the quota is unchanged."""
-    note = parse_note_id(note_id)
+    """Telemetry only: no value is received, nothing is persisted, the quota is unchanged.
+
+    Only the user the note was signed for may report it: another user's note is not found."""
+    plain_id = verify_note_id(note_id, str(user.id), request.app.state.note_id_key)
+    if plain_id is None:
+        raise NotFoundError("Voice note not found")
+    note = parse_note_id(plain_id)
     if note is None:  # the pattern allows an all-zero id, which is not a valid span
         raise RequestValidationError(
             [{"loc": ("path", "note_id"), "msg": "Invalid note id", "type": "value_error"}]
@@ -207,7 +221,7 @@ def record_voice_outcome(
     with span(
         "voice.outcome",
         {
-            "voice.note_id": note_id,
+            "voice.note_id": plain_id,
             "user.id": str(user.id),
             "voice.decision": body.outcome,
             "corrected.count": len(corrected),
@@ -217,7 +231,7 @@ def record_voice_outcome(
     ):
         get_logger("finanzas.voice").info(
             "voice_outcome",
-            note_id=note_id,
+            note_id=plain_id,
             decision=body.outcome,
             corrected_fields=sorted(corrected),
         )

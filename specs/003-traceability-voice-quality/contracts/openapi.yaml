@@ -47,7 +47,7 @@ paths:
           required: true
           schema:
             type: string
-            pattern: '^[0-9a-f]{32}-[0-9a-f]{16}$'
+            pattern: '^[0-9a-f]{32}-[0-9a-f]{16}\.[0-9a-f]{32}$'
       requestBody:
         required: true
         content:
@@ -66,6 +66,17 @@ paths:
           $ref: '#/components/responses/Problem'
         '403':
           $ref: '#/components/responses/Problem'
+        '404':
+          description: |
+            Nota no encontrada: la firma del `note_id` no corresponde al usuario de la sesión
+            (nota de otro usuario o id alterado). No revela si la nota existe.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
         '422':
           $ref: '#/components/responses/Problem'
         '429':
@@ -144,8 +155,10 @@ components:
           $ref: '../../002-voice-entries/contracts/openapi.yaml#/components/schemas/VoiceQuota'
         note_id:
           type: string
-          pattern: '^[0-9a-f]{32}-[0-9a-f]{16}$'
-          description: Identificador opaco de la nota para POST /voice-drafts/{note_id}/outcome.
+          pattern: '^[0-9a-f]{32}-[0-9a-f]{16}\.[0-9a-f]{32}$'
+          description: |
+            Identificador opaco de la nota para POST /voice-drafts/{note_id}/outcome:
+            `{trace_id}-{span_id}.{firma}`, firmado para el usuario de la sesión.
 
     CorrectableField:
       type: string

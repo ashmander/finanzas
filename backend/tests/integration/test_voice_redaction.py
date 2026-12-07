@@ -140,7 +140,7 @@ def test_voice_draft_span_describes_detection_and_interpretation_without_content
         headers={"User-Agent": CHROME_UA},
     )
     assert response.status_code == 200
-    note_id = response.json()["note_id"]
+    note_id = response.json()["note_id"].split(".")[0]  # the browser also gets a MAC
 
     (draft,) = [s for s in spans.get_finished_spans() if s.name == "voice.draft"]
     attrs = dict(draft.attributes or {})
