@@ -41,7 +41,8 @@ terraform apply
 
 `public_origin`: la URL de Cloud Run es fija, `https://finanzas-<PROJECT_NUMBER>.us-east1.run.app`
 (`gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)'`), así que se conoce
-antes del primer `apply`. Con dominio propio, usar ese origen.
+antes del primer `apply`. Sin dominio propio: los *domain mappings* de Cloud Run están en
+preview y no se ofrecen en `us-east1` (research R4).
 
 El primer `apply` deja el servicio con una imagen de ejemplo; la app real llega con
 `infra/deploy.sh` (Deploy y rollback).
@@ -270,4 +271,5 @@ Antes de invitar a terceros (ADR 0005, transmisión internacional), aceptar y gu
 | OpenAI | Platform › Settings › *Data controls* / DPA | ☐ |
 | Arize AX | Términos y DPA de Arize | ☐ |
 
-Verificar también que EE.UU. sigue en la lista de países adecuados de la SIC.
+Verificar también que EE.UU. sigue en la lista de países adecuados de la SIC (Circular Única,
+Título V, Capítulo Tercero, numeral 3.2; incluido desde la Circular Externa 005 de 2017).

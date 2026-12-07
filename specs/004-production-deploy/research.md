@@ -49,6 +49,12 @@ tasks) los confirma antes del primer `apply`.
 
 ## R4. Dominio
 
+- **Actualización 2026-12-07 (T001)**: los *domain mappings* de Cloud Run siguen en preview, Google
+  dice que no están listos para producción y `us-east1` aparece entre las regiones que deben
+  usar otra opción. Un dominio propio exigiría balanceador (~USD 18/mes) o Firebase Hosting
+  (solo reenvía la cookie `__session`). **Decisión: URL `*.run.app`**, sin dominio propio en esta
+  feature. Si se quiere dominio más adelante, es una decisión nueva (costo vs. cookie).
+
 - **Decision**: arrancar con la URL `*.run.app`. Dominio propio opcional vía *Cloud Run domain
   mappings* (gratis, certificado administrado) si la región lo soporta; si no, se queda en
   `run.app`. `FINANZAS_CORS_ORIGINS` = el origen público final.
@@ -267,3 +273,26 @@ tasks) los confirma antes del primer `apply`.
 - **Decision**: la política lista: Google Cloud (EE.UU.), Neon (AWS EE.UU.), OpenAI (EE.UU.),
   Arize AX (EE.UU.). Aceptar los DPA de cada uno antes del despliegue (tarea manual
   con checklist). EE.UU. figura como país adecuado para la SIC (verificar lista vigente).
+
+## Verificación 2026-12 (T001)
+
+Consultado el 2026-12-07 en las páginas de precios oficiales (algunas versiones localizadas no
+coinciden; manda la página en inglés). Con 3 usuarios todo queda dentro de los free tiers.
+
+| Servicio | Free tier vigente | Uso estimado | Margen |
+|---|---|---|---|
+| Cloud Run (`us-east1`, Tier 1; facturación por request) | 180k vCPU-s, 360k GiB-s y 2M requests al mes por cuenta de facturación | ~3k requests al mes, segundos de CPU | Amplio |
+| Neon Free | 100 CU-h por proyecto al mes, 1 GB de almacenamiento, 10 branches, escala a cero a los 5 min (fijo) | ~10 despertares al día × 5 min × 0,25 CU ≈ 6 CU-h al mes; datos < 50 MB | Amplio (la branch de prueba de restauración también cabe) |
+| Secret Manager | 6 versiones activas (habilitadas o deshabilitadas) y 10k accesos al mes | 5 versiones; accesos solo al arrancar | Justo: destruir las versiones viejas al rotar |
+| Artifact Registry | 0,5 GB por cuenta de facturación | 3 imágenes de ~150 MB comprimidas; las capas compartidas se guardan una sola vez | Justo |
+| Cloud Scheduler | 3 jobs por cuenta (una versión de la página dice 93) | 1 job | Amplio |
+| Cloud Build | 2.500 min al mes (e2-standard-2, pool por defecto; promocional) | ~5 min por deploy | Amplio |
+| Arize AX Free | 25k spans al mes, 1 GB, 15 días (visto en la cuenta) | ~11k spans al mes | ~2× |
+
+- **Dominio**: ver R4 (sin dominio propio).
+- **SIC**: EE.UU. está en la lista de países con nivel adecuado desde la Circular Externa 005 de
+  2017 (modificada por la 008/2017 y la 002/2018). Antes de invitar, revisar el numeral 3.2,
+  Capítulo Tercero, Título V de la Circular Única vigente (tarea del dueño, infra/README.md ›
+  DPA). No se encontró una versión consolidada posterior a 2018.
+- **Pendiente de ver en vivo**: Cloud Run lista `us-east1` como Tier 1 (confirmar en la tabla
+  de la página al hacer el bootstrap).
