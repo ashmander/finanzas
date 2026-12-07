@@ -156,7 +156,7 @@ test.describe('registro por voz', () => {
             confirmable: false,
           },
           quota: { ...quota, used: 1, remaining: 19 },
-          note_id: `${'a'.repeat(32)}-${'b'.repeat(16)}`,
+          note_id: `${'a'.repeat(32)}-${'b'.repeat(16)}.${'c'.repeat(32)}`,
         },
       }),
     )

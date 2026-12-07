@@ -36,7 +36,7 @@ const BANCOLOMBIA: Account = {
 const WALLET_USD: Account = { ...NU, id: 'acc-usd', name: 'Wallet', currency: 'USD' }
 const FOOD: Category = { id: 'cat-food', name: 'Alimentación', kind: 'expense', is_system: true }
 const QUOTA = { limit: 20, used: 3, remaining: 17, resets_at: '2026-12-03T05:00:00Z' }
-const NOTE_ID = `${'a'.repeat(32)}-${'b'.repeat(16)}`
+const NOTE_ID = `${'a'.repeat(32)}-${'b'.repeat(16)}.${'c'.repeat(32)}`
 const OUTCOME_PATH = `/voice-drafts/${NOTE_ID}/outcome`
 
 function result(draft: Partial<VoiceDraftResult['draft']> = {}): VoiceDraftResult {

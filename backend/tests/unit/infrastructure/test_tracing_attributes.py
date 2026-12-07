@@ -226,3 +226,14 @@ def test_note_id_without_tracing_is_random_but_well_formed() -> None:
 @pytest.mark.parametrize("bad", ["", "xyz", "0" * 32 + "-" + "0" * 16, "A" * 32 + "-" + "a" * 16])
 def test_parse_note_id_rejects_malformed_or_zero(bad: str) -> None:
     assert tracing.parse_note_id(bad) is None
+
+
+def test_signed_note_id_is_bound_to_its_user_and_key() -> None:
+    plain = "0123456789abcdef0123456789abcdef-0123456789abcdef"
+    token = tracing.sign_note_id(plain, "ana", b"k1")
+
+    assert tracing.verify_note_id(token, "ana", b"k1") == plain
+    assert tracing.verify_note_id(token, "beto", b"k1") is None  # another user
+    assert tracing.verify_note_id(token, "ana", b"k2") is None  # another key
+    assert tracing.verify_note_id(plain, "ana", b"k1") is None  # unsigned
+    assert tracing.verify_note_id(token.upper(), "ana", b"k1") is None

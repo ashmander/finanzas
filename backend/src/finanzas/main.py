@@ -7,6 +7,7 @@ from datetime import timedelta
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import SecretStr
 
 from finanzas.api.errors import install_error_handlers, problem_response
 from finanzas.api.rate_limit import FixedWindowRateLimiter, LoginRateLimiter
@@ -82,6 +83,24 @@ async def security_headers_middleware(
     return response
 
 
+# Outside production a missing secret falls back to this fixed key, so a reload or a restart
+# does not invalidate the note ids of drafts still open in the browser. Never used in
+# production, where a real secret is required.
+_DEV_NOTE_ID_KEY = b"finanzas-development-voice-note-key"
+_MIN_SECRET_LENGTH = 32
+
+
+def _note_id_key(secret: SecretStr | None, *, production: bool) -> bytes:
+    """Key that signs voice note ids (FINANZAS_VOICE_NOTE_SECRET); blank counts as missing."""
+    value = secret.get_secret_value().strip() if secret else ""
+    if production and len(value) < _MIN_SECRET_LENGTH:
+        raise RuntimeError(
+            f"FINANZAS_VOICE_NOTE_SECRET is required in production "
+            f"(at least {_MIN_SECRET_LENGTH} characters)"
+        )
+    return value.encode() if value else _DEV_NOTE_ID_KEY
+
+
 def create_app(settings: Settings | None = None, *, clock: Clock | None = None) -> FastAPI:
     settings = settings or Settings()
     clock = clock or SystemClock()
@@ -95,6 +114,8 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
         docs_url=None if is_prod else f"{API_PREFIX}/docs",
         redoc_url=None,
     )
+
+    note_id_key = _note_id_key(settings.voice_note_secret, production=is_prod)
 
     engine = create_db_engine(settings.database_url)
     instrument_engine(engine)
@@ -116,6 +137,7 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
     app.state.voice_outcome_limiter = FixedWindowRateLimiter(
         max_attempts=30, window=timedelta(minutes=1), now=clock.now
     )
+    app.state.note_id_key = note_id_key
     app.state.speech_to_text = build_speech_to_text(settings)
     app.state.entry_interpreter = build_entry_interpreter(settings)
     setup_tracing(settings.otel_endpoint)

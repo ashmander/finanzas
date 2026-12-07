@@ -9,6 +9,14 @@ versionado [SemVer](https://semver.org/lang/es/).
 Registro de movimientos por voz ([spec 002](specs/002-voice-entries/spec.md)) y
 trazabilidad y calidad del registro ([spec 003](specs/003-traceability-voice-quality/spec.md)).
 
+### Security
+
+- Solo el usuario de una nota de voz puede registrar si la confirmó o descartó: el `note_id`
+  que recibe el navegador va firmado para su usuario y uno ajeno o alterado responde 404. En
+  producción hay que definir `FINANZAS_VOICE_NOTE_SECRET`, de 32 caracteres o más (la app no
+  arranca sin ella). Un borrador abierto durante el despliegue de este cambio, o durante un
+  cambio de clave, pierde el registro de su resultado (422 o 404); no afecta los movimientos.
+
 ### Added (003)
 
 - **Código de referencia en todos los errores** (`Código: 7K3F-9QXA · 3:04 p. m.`): con él se

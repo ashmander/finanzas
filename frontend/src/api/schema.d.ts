@@ -359,6 +359,8 @@ export interface paths {
         /**
          * Registrar si el borrador de voz se confirmó o descartó (spec 003 FR-012)
          * @description Telemetry only: no value is received, nothing is persisted, the quota is unchanged.
+         *
+         *     Only the user the note was signed for may report it: another user's note is not found.
          */
         post: operations["record_voice_outcome_api_v1_voice_drafts__note_id__outcome_post"];
         delete?: never;
@@ -2233,6 +2235,16 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -39,7 +39,7 @@ PositiveDecimalString = Annotated[
 
 
 # data-model.md › 5. note_id: `{trace_id}-{span_id}` in lowercase hex.
-NOTE_ID_PATTERN = r"^[0-9a-f]{32}-[0-9a-f]{16}$"
+NOTE_ID_PATTERN = r"^[0-9a-f]{32}-[0-9a-f]{16}\.[0-9a-f]{32}$"
 
 
 class ApiModel(BaseModel):
