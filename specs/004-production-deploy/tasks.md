@@ -120,13 +120,13 @@ separado.
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T032 [P] [US3] Tests en backend/tests/unit/test_settings_production.py: partiendo de una config de producción válida, una prueba parametrizada por regla de research.md › R9 (cookie_secure false; voice_note_secret ausente, corto o en blanco; cors_origins vacío, `http://`, `localhost`, `127.0.0.1`, `[::1]`; invited_emails vacío; database_url SQLite; data_controller_name/contact vacíos; proveedor `openai` sin key) → error que nombra `FINANZAS_<VAR>` y cuyo `str(error)` **no** contiene ningún valor de prueba (ni la URL de la base ni la key, tampoco vía `input_value` de Pydantic); varias fallas a la vez → todas listadas en un solo error; `development` y `test` con la misma config → arrancan. Ver fallar
+- [X] T032 [P] [US3] Tests en backend/tests/unit/test_settings_production.py: partiendo de una config de producción válida, una prueba parametrizada por regla de research.md › R9 (cookie_secure false; voice_note_secret ausente, corto o en blanco; cors_origins vacío, `http://`, `localhost`, `127.0.0.1`, `[::1]`; invited_emails vacío; database_url SQLite; data_controller_name/contact vacíos; proveedor `openai` sin key) → error que nombra `FINANZAS_<VAR>` y cuyo `str(error)` **no** contiene ningún valor de prueba (ni la URL de la base ni la key, tampoco vía `input_value` de Pydantic); varias fallas a la vez → todas listadas en un solo error; `development` y `test` con la misma config → arrancan. Ver fallar
 
 ### Implementation for User Story 3
 
-- [ ] T033 [US3] Implementar `model_validator(mode="after")` en backend/src/finanzas/config.py que acumula las fallas de research.md › R9 y lanza `ValueError` con solo nombres, y agregar `hide_input_in_errors=True` a `model_config` (research.md › R9 › No filtrar valores); T032 en verde
-- [ ] T034 [US3] En backend/src/finanzas/main.py simplificar `_note_id_key`: el chequeo de producción ya lo hace `Settings`; mantener el fallback de desarrollo; ajustar tests existentes del note_id key si cambian de lugar (regresión de 9e21960)
-- [ ] T035 [US3] Verificar quickstart L2 y que un deploy con un secreto faltante deja la revisión nueva fallida y la anterior atendiendo (documentar en infra/README.md › Deploy y rollback)
+- [X] T033 [US3] Implementar `model_validator(mode="after")` en backend/src/finanzas/config.py que acumula las fallas de research.md › R9 y lanza `ValueError` con solo nombres, y agregar `hide_input_in_errors=True` a `model_config` (research.md › R9 › No filtrar valores); T032 en verde
+- [X] T034 [US3] En backend/src/finanzas/main.py simplificar `_note_id_key`: el chequeo de producción ya lo hace `Settings`; mantener el fallback de desarrollo; ajustar tests existentes del note_id key si cambian de lugar (regresión de 9e21960)
+- [X] T035 [US3] Verificar quickstart L2 y que un deploy con un secreto faltante deja la revisión nueva fallida y la anterior atendiendo (documentar en infra/README.md › Deploy y rollback)
 
 **Checkpoint**: producción no arranca mal configurada.
 

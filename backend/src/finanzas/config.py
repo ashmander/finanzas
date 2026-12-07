@@ -4,17 +4,26 @@ from collections.abc import Iterable
 from datetime import timedelta
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import SecretStr, field_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from finanzas.domain.users import normalize_email
 
 AiProvider = Literal["openai", "disabled"]
 
+# Development placeholders; production refuses them (spec 004 FR-017, research R9).
+_DEV_CONTROLLER_NAME = "Responsable (desarrollo)"
+_DEV_CONTROLLER_CONTACT = "contacto@example.invalid"
+
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="FINANZAS_", env_file=".env", extra="ignore")
+    # hide_input_in_errors: a ValidationError would otherwise print the whole input in plain
+    # text (database URL, API keys) into the startup logs (spec 004 research R9).
+    model_config = SettingsConfigDict(
+        env_prefix="FINANZAS_", env_file=".env", extra="ignore", hide_input_in_errors=True
+    )
 
     env: Literal["development", "test", "production"] = "development"
     database_url: str = "sqlite:///./finanzas.db"
@@ -51,8 +60,8 @@ class Settings(BaseSettings):
     # Compiled SPA served by the API (production image); None = do not serve it.
     static_dir: str | None = None
     # Data controller shown in the data policy (Ley 1581); real values only in production.
-    data_controller_name: str = "Responsable (desarrollo)"
-    data_controller_contact: str = "contacto@example.invalid"
+    data_controller_name: str = _DEV_CONTROLLER_NAME
+    data_controller_contact: str = _DEV_CONTROLLER_CONTACT
     # OTLP exporter headers, e.g. Phoenix Cloud API key ("api_key=...").
     otel_headers: SecretStr | None = None
 
@@ -64,6 +73,21 @@ class Settings(BaseSettings):
             return value
         return frozenset(normalize_email(str(e)) for e in value if str(e).strip())
 
+    @model_validator(mode="after")
+    def _production_must_be_safe(self) -> "Settings":
+        """Refuse to start in production with an unsafe configuration (spec 004 FR-011).
+
+        Lists every failing variable by name, never its value (FR-012).
+        """
+        if self.env != "production":
+            return self
+        failing = _unsafe_production_settings(self)
+        if failing:
+            raise ValueError(
+                "Unsafe production configuration, check: " + ", ".join(sorted(failing))
+            )
+        return self
+
     @property
     def session_ttl(self) -> timedelta:
         return timedelta(days=self.session_ttl_days)
@@ -72,6 +96,47 @@ class Settings(BaseSettings):
     def voice_max_duration_ms(self) -> int:
         """Client-declared duration limit, with 0.5 s of slack for recorder timing."""
         return self.voice_max_seconds * 1000 + 500
+
+
+MIN_SECRET_LENGTH = 32
+_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})  # noqa: S104 - a list, not a bind
+
+
+def _unsafe_production_settings(settings: Settings) -> set[str]:
+    """Names (FINANZAS_*) of the settings that are missing or unsafe in production (R9)."""
+    failing: set[str] = set()
+    if not settings.cookie_secure:
+        failing.add("FINANZAS_COOKIE_SECURE")
+    note_secret = (
+        settings.voice_note_secret.get_secret_value().strip() if settings.voice_note_secret else ""
+    )
+    if len(note_secret) < MIN_SECRET_LENGTH:
+        failing.add("FINANZAS_VOICE_NOTE_SECRET")
+    if not settings.cors_origins or not all(_is_public_https(o) for o in settings.cors_origins):
+        failing.add("FINANZAS_CORS_ORIGINS")
+    if not settings.invited_emails:
+        failing.add("FINANZAS_INVITED_EMAILS")
+    if settings.database_url.startswith("sqlite"):
+        failing.add("FINANZAS_DATABASE_URL")
+    if settings.data_controller_name.strip() in {"", _DEV_CONTROLLER_NAME}:
+        failing.add("FINANZAS_DATA_CONTROLLER_NAME")
+    if settings.data_controller_contact.strip() in {"", _DEV_CONTROLLER_CONTACT}:
+        failing.add("FINANZAS_DATA_CONTROLLER_CONTACT")
+    uses_openai = "openai" in {settings.stt_provider, settings.llm_provider}
+    if uses_openai and not (
+        settings.openai_api_key and settings.openai_api_key.get_secret_value().strip()
+    ):
+        failing.add("FINANZAS_OPENAI_API_KEY")
+    return failing
+
+
+def _secret_text(secret: SecretStr | None) -> str:
+    return secret.get_secret_value().strip() if secret else ""
+
+
+def _is_public_https(origin: str) -> bool:
+    parts = urlsplit(origin)
+    return parts.scheme == "https" and (parts.hostname or "") not in _LOCAL_HOSTS | {""}
 
 
 @lru_cache

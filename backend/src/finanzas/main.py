@@ -113,19 +113,13 @@ def security_headers_middleware(
 
 # Outside production a missing secret falls back to this fixed key, so a reload or a restart
 # does not invalidate the note ids of drafts still open in the browser. Never used in
-# production, where a real secret is required.
+# production: Settings refuses to start there without a real secret (spec 004 research R9).
 _DEV_NOTE_ID_KEY = b"finanzas-development-voice-note-key"
-_MIN_SECRET_LENGTH = 32
 
 
-def _note_id_key(secret: SecretStr | None, *, production: bool) -> bytes:
+def _note_id_key(secret: SecretStr | None) -> bytes:
     """Key that signs voice note ids (FINANZAS_VOICE_NOTE_SECRET); blank counts as missing."""
     value = secret.get_secret_value().strip() if secret else ""
-    if production and len(value) < _MIN_SECRET_LENGTH:
-        raise RuntimeError(
-            f"FINANZAS_VOICE_NOTE_SECRET is required in production "
-            f"(at least {_MIN_SECRET_LENGTH} characters)"
-        )
     return value.encode() if value else _DEV_NOTE_ID_KEY
 
 
@@ -143,7 +137,7 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
         redoc_url=None,
     )
 
-    note_id_key = _note_id_key(settings.voice_note_secret, production=is_prod)
+    note_id_key = _note_id_key(settings.voice_note_secret)
 
     engine = create_db_engine(settings.database_url)
     instrument_engine(engine)
