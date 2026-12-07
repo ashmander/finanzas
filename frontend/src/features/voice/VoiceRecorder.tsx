@@ -10,8 +10,12 @@ import { useSession } from '../auth/hooks'
 import type { VoiceDraftResult } from './api'
 import { useInterpretVoice, useVoiceQuota } from './hooks'
 import {
+  LIMIT_REACHED_HINT,
+  LIMIT_REACHED_MESSAGE,
   MICROPHONE_DENIED_MESSAGE,
   MICROPHONE_UNSUPPORTED_MESSAGE,
+  NO_VOICE_HINT,
+  NO_VOICE_MESSAGE,
   NOTICE_MESSAGES,
   voiceErrorMessage,
 } from './messages'
@@ -27,7 +31,7 @@ export function VoiceRecorderPage() {
   const interpretMutation = useInterpretVoice()
   const [result, setResult] = useState<VoiceDraftResult | null>(null)
   const [status, setStatus] = useState<string | null>(null)
-  const { state, start, stop } = useRecorder((note) => {
+  const { state, start, stop, cancel, send, discard } = useRecorder((note) => {
     interpretMutation.mutate(note, { onSuccess: setResult })
   })
 
@@ -59,12 +63,30 @@ export function VoiceRecorderPage() {
         <p className="text-sm text-slate-600">Te quedan {quota.remaining} notas de voz hoy</p>
       )}
 
-      {!result && (
-        <div className="flex items-center gap-4">
-          {recording ? (
-            <Button variant="danger" onClick={stop}>
-              Detener
+      {state.status === 'limit-reached' && (
+        <div role="alert" className="flex flex-col gap-2 rounded-md bg-amber-50 px-3 py-2">
+          <p className="text-sm font-medium text-amber-900">{LIMIT_REACHED_MESSAGE}</p>
+          <p className="text-sm text-amber-900">{LIMIT_REACHED_HINT}</p>
+          <div className="flex gap-2">
+            <Button onClick={send}>Enviar</Button>
+            <Button variant="secondary" onClick={discard}>
+              Descartar
             </Button>
+          </div>
+        </div>
+      )}
+
+      {!result && state.status !== 'limit-reached' && (
+        <div className="flex flex-wrap items-center gap-4">
+          {recording ? (
+            <>
+              <Button variant="danger" onClick={stop}>
+                Detener
+              </Button>
+              <Button variant="secondary" onClick={cancel}>
+                Cancelar
+              </Button>
+            </>
           ) : (
             <Button
               onClick={() => {
@@ -79,7 +101,12 @@ export function VoiceRecorderPage() {
             </Button>
           )}
           <p aria-live="polite" className="text-sm text-slate-700">
-            {recording && `Quedan ${state.secondsLeft} s`}
+            {recording && `Quedan ${String(state.secondsLeft)} s`}
+            {state.status === 'no-voice' && (
+              <>
+                <strong>{NO_VOICE_MESSAGE}</strong>. {NO_VOICE_HINT}
+              </>
+            )}
             {interpretMutation.isPending && 'Procesando la nota…'}
           </p>
         </div>

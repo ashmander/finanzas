@@ -126,9 +126,36 @@ function voiceApi(
   })
 }
 
-async function recordNote(user: ReturnType<typeof renderApp>['user']) {
+async function recordNote(user: ReturnType<typeof renderApp>['user'], ms = 2000) {
   await user.click(await screen.findByRole('button', { name: 'Grabar' }))
+  await act(() => vi.advanceTimersByTimeAsync(ms)) // spec 003: < 1 s is never sent
   await user.click(await screen.findByRole('button', { name: 'Detener' }))
+}
+
+// --- Web Audio double (spec 003 R11: silence detection) ------------------------------------
+
+class FakeAudioContext {
+  static level = 0.2 // RMS the fake microphone produces
+  static instances = 0
+  closed = false
+  constructor() {
+    FakeAudioContext.instances += 1
+  }
+  createMediaStreamSource() {
+    return { connect: vi.fn() }
+  }
+  createAnalyser() {
+    return {
+      fftSize: 1024,
+      getFloatTimeDomainData(buffer: Float32Array) {
+        buffer.fill(FakeAudioContext.level)
+      },
+    }
+  }
+  close() {
+    this.closed = true
+    return Promise.resolve()
+  }
 }
 
 beforeEach(() => {
@@ -182,7 +209,7 @@ describe('registro por voz (US1)', () => {
     expect(screen.getByText('Te quedan 16 notas de voz hoy')).toBeInTheDocument()
   })
 
-  it('corta la grabación sola a los 15 s con cuenta regresiva', async () => {
+  it('a los 15 s se detiene con cuenta regresiva y pregunta antes de enviar (spec 003)', async () => {
     installMicrophone()
     const calls = voiceApi()
     const { user } = renderApp('/voice')
@@ -193,6 +220,9 @@ describe('registro por voz (US1)', () => {
     expect(screen.getByText('Quedan 10 s')).toBeInTheDocument()
     await act(() => vi.advanceTimersByTimeAsync(10_000))
 
+    expect(await screen.findByText('Llegaste al límite de 15 s')).toBeInTheDocument()
+    expect(calls.some((c) => c.path === '/voice-drafts')).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
     await waitFor(() => {
       expect(calls.some((c) => c.path === '/voice-drafts')).toBe(true)
     })
@@ -723,5 +753,97 @@ describe('resultado del borrador (spec 003 US2)', () => {
     })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     warn.mockRestore()
+  })
+})
+
+// --- spec 003 US5: no gastar notas en grabaciones inútiles ---------------------------------
+
+describe('grabador sin envíos inútiles (spec 003 US5)', () => {
+  beforeEach(() => {
+    FakeAudioContext.level = 0.2
+    FakeAudioContext.instances = 0
+  })
+
+  const sentNotes = (calls: RecordedRequest[]) =>
+    calls.filter((c) => c.method === 'POST' && c.path === '/voice-drafts')
+
+  it('Cancelar descarta la grabación sin enviarla y libera el micrófono', async () => {
+    installMicrophone()
+    const calls = voiceApi()
+    const { user } = renderApp('/voice')
+
+    await user.click(await screen.findByRole('button', { name: 'Grabar' }))
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+    expect(await screen.findByRole('button', { name: 'Grabar' })).toBeInTheDocument()
+    expect(sentNotes(calls)).toHaveLength(0)
+    expect(stopTrack).toHaveBeenCalled()
+  })
+
+  it('menos de 1 s: no se envía y dice que no escuchó nada', async () => {
+    installMicrophone()
+    const calls = voiceApi()
+    const { user } = renderApp('/voice')
+
+    await recordNote(user, 500)
+
+    expect(await screen.findByText('No escuché nada')).toBeInTheDocument()
+    expect(sentNotes(calls)).toHaveLength(0)
+    expect(stopTrack).toHaveBeenCalled()
+  })
+
+  it('silencio (nivel bajo el umbral): no se envía', async () => {
+    installMicrophone()
+    vi.stubGlobal('AudioContext', FakeAudioContext)
+    FakeAudioContext.level = 0.001
+    const calls = voiceApi()
+    const { user } = renderApp('/voice')
+
+    await recordNote(user, 3000)
+
+    expect(await screen.findByText('No escuché nada')).toBeInTheDocument()
+    expect(sentNotes(calls)).toHaveLength(0)
+  })
+
+  it('con voz por encima del umbral se envía normalmente', async () => {
+    installMicrophone()
+    vi.stubGlobal('AudioContext', FakeAudioContext)
+    const calls = voiceApi()
+    const { user } = renderApp('/voice')
+
+    await recordNote(user, 3000)
+
+    expect(await screen.findByLabelText('Monto')).toBeInTheDocument()
+    expect(sentNotes(calls)).toHaveLength(1)
+    expect(FakeAudioContext.instances).toBe(1)
+  })
+
+  it('al límite de 15 s, Descartar no envía nada', async () => {
+    installMicrophone()
+    vi.stubGlobal('AudioContext', FakeAudioContext)
+    const calls = voiceApi()
+    const { user } = renderApp('/voice')
+
+    await user.click(await screen.findByRole('button', { name: 'Grabar' }))
+    await act(() => vi.advanceTimersByTimeAsync(15_000))
+    expect(await screen.findByText('Llegaste al límite de 15 s')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Descartar' }))
+
+    expect(await screen.findByRole('button', { name: 'Grabar' })).toBeInTheDocument()
+    expect(sentNotes(calls)).toHaveLength(0)
+    expect(stopTrack).toHaveBeenCalled()
+  })
+
+  it('sin Web Audio en el navegador se omite la medición y se envía', async () => {
+    installMicrophone() // jsdom has no AudioContext
+    const calls = voiceApi()
+    const { user } = renderApp('/voice')
+
+    await recordNote(user, 3000)
+
+    await waitFor(() => {
+      expect(sentNotes(calls)).toHaveLength(1)
+    })
   })
 })

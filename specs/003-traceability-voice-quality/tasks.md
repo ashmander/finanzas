@@ -228,7 +228,7 @@ salvo con Enviar.
 
 ### Tests primero (deben fallar)
 
-- [ ] T044 [P] [US5] Tests de `useRecorder` en frontend/tests/unit/voice.test.tsx, con `MediaRecorder` y `AudioContext`/`AnalyserNode` simulados, para las transiciones de data-model.md › 6. Estados del grabador:
+- [X] T044 [P] [US5] Tests de `useRecorder` en frontend/tests/unit/voice.test.tsx, con `MediaRecorder` y `AudioContext`/`AnalyserNode` simulados, para las transiciones de data-model.md › 6. Estados del grabador:
   - Cancelar → idle sin callback;
   - RMS máximo bajo el umbral → `no-voice`;
   - < 1000 ms → `no-voice`;
@@ -237,16 +237,16 @@ salvo con Enviar.
   - Descartar → idle sin callback;
   - sin `AudioContext` → envía normalmente;
   - el micrófono se libera en todos los casos.
-- [ ] T045 [P] [US5] Test E2E en frontend/tests/e2e/voice.spec.ts: la tabla de quickstart.md › Escenario 8, contando requests a `/voice-drafts` y verificando que la cuota mostrada solo baja con Enviar (SC-008)
+- [X] T045 [P] [US5] Test E2E en frontend/tests/e2e/voice.spec.ts: la tabla de quickstart.md › Escenario 8, contando requests a `/voice-drafts` y verificando que la cuota mostrada solo baja con Enviar (SC-008)
 
 ### Implementación
 
-- [ ] T046 [US5] En frontend/src/features/voice/useRecorder.ts:
+- [X] T046 [US5] En frontend/src/features/voice/useRecorder.ts:
   - agregar `cancel()`;
   - medir el RMS con `AnalyserNode` (umbral `VOICE_SILENCE_RMS = 0.02`, exportado);
   - mínimo 1000 ms;
   - el temporizador de 15 s pasa a `limit-reached` en lugar de enviar, con `send()`/`discard()` (research.md › R11).
-- [ ] T047 [US5] En frontend/src/features/voice/VoiceRecorder.tsx y messages.ts: botón Cancelar mientras graba; mensaje "No escuché nada"; aviso "Llegaste al límite de 15 s" con Enviar/Descartar; foco y `aria-live` accesibles
+- [X] T047 [US5] En frontend/src/features/voice/VoiceRecorder.tsx y messages.ts: botón Cancelar mientras graba; mensaje "No escuché nada"; aviso "Llegaste al límite de 15 s" con Enviar/Descartar; foco y `aria-live` accesibles
 
 **Checkpoint**: quickstart.md › Escenario 8 pasa.
 

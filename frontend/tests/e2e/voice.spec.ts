@@ -73,6 +73,7 @@ test('nota de voz → borrador → confirmar actualiza el saldo', async ({ page 
   await expect(page.getByRole('heading', { name: 'Registrar por voz' })).toBeVisible()
   await page.getByRole('button', { name: 'Grabar' }).click()
   await expect(page.getByText(/Quedan \d+ s/)).toBeVisible()
+  await page.waitForTimeout(1500) // spec 003: < 1 s is never sent
   await page.getByRole('button', { name: 'Detener' }).click()
 
   await expect(page.getByText('pagué 50 mil en Rappi con la Nu')).toBeVisible()
@@ -131,6 +132,7 @@ for (const { name, status, type, headers, message } of [
 
     await page.getByRole('link', { name: 'Voz' }).click()
     await page.getByRole('button', { name: 'Grabar' }).click()
+    await page.waitForTimeout(1500) // spec 003: < 1 s is never sent
     await page.getByRole('button', { name: 'Detener' }).click()
 
     await expect(page.getByRole('alert')).toHaveText(message)
@@ -143,3 +145,58 @@ for (const { name, status, type, headers, message } of [
     expect(accounts.map((a) => a.has_transactions)).toEqual([false])
   })
 }
+
+// spec 003 US5 (quickstart.md › Escenario 8): recordings that must never reach the server.
+// Chromium's fake microphone emits a tone, so silence is covered by the unit tests instead.
+test.describe('grabador sin envíos inútiles (spec 003)', () => {
+  async function openRecorder(page: Page, testInfo: { project: { name: string } }, tag: string) {
+    await registerWithAccount(
+      page,
+      `e2e-rec-${tag}-${testInfo.project.name}-${String(Date.now())}@example.com`,
+    )
+    await page.route('**/api/v1/voice-drafts/quota', (route) => route.fulfill({ json: QUOTA }))
+    const sent: string[] = []
+    await page.route('**/api/v1/voice-drafts', async (route) => {
+      sent.push(route.request().method())
+      await route.fulfill({
+        status: 422,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ type: '/problems/audio_unintelligible', title: 'x', status: 422 }),
+      })
+    })
+    await page.getByRole('link', { name: 'Voz' }).click()
+    return sent
+  }
+
+  test('Cancelar no envía nada', async ({ page }, testInfo) => {
+    const sent = await openRecorder(page, testInfo, 'cancel')
+    await page.getByRole('button', { name: 'Grabar' }).click()
+    await page.waitForTimeout(1500)
+    await page.getByRole('button', { name: 'Cancelar' }).click()
+    await expect(page.getByRole('button', { name: 'Grabar' })).toBeVisible()
+    expect(sent).toEqual([])
+  })
+
+  test('menos de 1 s no se envía', async ({ page }, testInfo) => {
+    const sent = await openRecorder(page, testInfo, 'short')
+    await page.getByRole('button', { name: 'Grabar' }).click()
+    await page.getByRole('button', { name: 'Detener' }).click()
+    await expect(page.getByText('No escuché nada')).toBeVisible()
+    expect(sent).toEqual([])
+  })
+
+  test('al llegar a 15 s pregunta: Descartar no envía, Enviar sí', async ({ page }, testInfo) => {
+    test.slow() // two real 15 s recordings
+    const sent = await openRecorder(page, testInfo, 'limit')
+    await page.getByRole('button', { name: 'Grabar' }).click()
+    await expect(page.getByText('Llegaste al límite de 15 s')).toBeVisible({ timeout: 20_000 })
+    await page.getByRole('button', { name: 'Descartar' }).click()
+    expect(sent).toEqual([])
+
+    await page.getByRole('button', { name: 'Grabar' }).click()
+    await expect(page.getByText('Llegaste al límite de 15 s')).toBeVisible({ timeout: 20_000 })
+    await page.getByRole('button', { name: 'Enviar' }).click()
+    await expect(page.getByRole('alert')).toContainText('No entendimos la nota')
+    expect(sent).toEqual(['POST'])
+  })
+})

@@ -168,6 +168,7 @@ test.describe('registro por voz', () => {
     await page.getByRole('button', { name: 'Grabar' }).click()
     await expect(page.getByText(/Quedan \d+ s/)).toBeVisible()
     await expectAccessible(page, 'voz grabando')
+    await page.waitForTimeout(1500) // spec 003: < 1 s is never sent
 
     await page.getByRole('button', { name: 'Detener' }).click()
     await expect(page.getByLabel('Cuenta')).toHaveAccessibleDescription('Elige una cuenta')
