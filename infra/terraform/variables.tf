@@ -50,3 +50,15 @@ variable "budget_amount_usd" {
   type        = number
   default     = 5
 }
+
+variable "otel_endpoint" {
+  description = "OTLP/HTTP traces endpoint (Phoenix Cloud). Null = tracing off. Its API key goes in the FINANZAS_OTEL_HEADERS secret."
+  type        = string
+  default     = null
+}
+
+variable "budget_currency" {
+  description = "Must match the billing account currency (budgets fail otherwise)."
+  type        = string
+  default     = "USD"
+}

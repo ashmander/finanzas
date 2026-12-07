@@ -22,6 +22,7 @@ from finanzas.api.routes import (
     transfers,
     voice,
 )
+from finanzas.api.static import install_spa
 from finanzas.config import Settings
 from finanzas.domain.ports import Clock
 from finanzas.infrastructure.ai.factory import build_entry_interpreter, build_speech_to_text
@@ -33,13 +34,28 @@ from finanzas.infrastructure.tracing import instrument_engine, setup_tracing
 API_PREFIX = "/api/v1"
 _DOCS_PATHS = (f"{API_PREFIX}/docs", f"{API_PREFIX}/redoc")
 
-_SECURITY_HEADERS = {
+_COMMON_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
+}
+_API_HEADERS = {
+    **_COMMON_HEADERS,
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
     "Cache-Control": "no-store",
 }
+# The SPA loads its own scripts and styles, and the voice recorder needs the microphone and
+# blob: URLs (spec 004 research R14). Cache-Control for the SPA is set by api/static.py.
+_SPA_HEADERS = {
+    **_COMMON_HEADERS,
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+        "media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; "
+        "frame-ancestors 'none'"
+    ),
+    "Permissions-Policy": "microphone=(self), camera=(), geolocation=()",
+}
+_HSTS = "max-age=31536000"
 
 
 VOICE_UPLOAD_PATH = f"{API_PREFIX}/voice-drafts"
@@ -73,14 +89,26 @@ def voice_upload_limit_middleware(
     return middleware
 
 
-async def security_headers_middleware(
-    request: Request, call_next: Callable[[Request], Awaitable[Response]]
-) -> Response:
-    response = await call_next(request)
-    if not request.url.path.startswith(_DOCS_PATHS):  # Swagger UI needs scripts/styles
-        for name, value in _SECURITY_HEADERS.items():
+def security_headers_middleware(
+    *, hsts: bool
+) -> Callable[[Request, Callable[[Request], Awaitable[Response]]], Awaitable[Response]]:
+    """Strict headers on the API, a CSP fit for the SPA elsewhere; HSTS only in production."""
+
+    async def middleware(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        response = await call_next(request)
+        path = request.url.path
+        if path.startswith(_DOCS_PATHS):  # Swagger UI needs scripts/styles (never in production)
+            return response
+        headers = _API_HEADERS if path.startswith("/api/") or path == "/api" else _SPA_HEADERS
+        for name, value in headers.items():
             response.headers.setdefault(name, value)
-    return response
+        if hsts:
+            response.headers.setdefault("Strict-Transport-Security", _HSTS)
+        return response
+
+    return middleware
 
 
 # Outside production a missing secret falls back to this fixed key, so a reload or a restart
@@ -156,10 +184,12 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
         voice.router,
     ):
         app.include_router(router, prefix=API_PREFIX)
+    if settings.static_dir:
+        install_spa(app, settings.static_dir)  # after the routers: never shadows the API
 
     # Middleware added last runs first: CORS outermost so preflight requests short-circuit.
     app.middleware("http")(voice_upload_limit_middleware(settings.voice_max_bytes))
-    app.middleware("http")(security_headers_middleware)
+    app.middleware("http")(security_headers_middleware(hsts=is_prod))
     app.middleware("http")(request_context_middleware)
     app.add_middleware(
         CORSMiddleware,

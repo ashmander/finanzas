@@ -1,0 +1,10 @@
+# Used by infra/deploy.sh: builds the production image (root Dockerfile) for linux/amd64 and
+# pushes it to Artifact Registry with the finanzas-build service account (research R7).
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_IMAGE}", "."]
+images:
+  - "${_IMAGE}"
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1200s

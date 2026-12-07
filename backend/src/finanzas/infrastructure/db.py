@@ -34,7 +34,9 @@ def create_db_engine(url: str) -> Engine:
         )
         event.listen(engine, "connect", _sqlite_pragmas)
         return engine
-    return create_engine(url, pool_pre_ping=True, hide_parameters=True)
+    # Serverless Postgres (Neon) closes idle connections after ~5 min: ping before use and
+    # recycle before that (spec 004 research R5).
+    return create_engine(url, pool_pre_ping=True, pool_recycle=300, hide_parameters=True)
 
 
 def _sqlite_pragmas(dbapi_connection: Any, _record: Any) -> None:

@@ -9,11 +9,76 @@ Cloud se configuran a mano (research R2).
 
 ## Bootstrap
 
-_(T022)_
+Una sola vez, con una cuenta dueña del proyecto. Antes: revisar precios y supuestos
+(specs/004 tasks T001) y aceptar los DPA (sección al final).
+
+```bash
+export PROJECT_ID=finanzas-prod-XXXXXX REGION=us-east1
+gcloud projects create "$PROJECT_ID"
+gcloud billing projects link "$PROJECT_ID" --billing-account=XXXXXX-XXXXXX-XXXXXX
+gcloud config set project "$PROJECT_ID"
+gcloud services enable cloudresourcemanager.googleapis.com serviceusage.googleapis.com
+gcloud auth application-default login
+
+# Estado de Terraform: bucket con versionado (no lo gestiona Terraform)
+gcloud storage buckets create "gs://finanzas-tfstate-$PROJECT_ID" --location="$REGION" \
+  --uniform-bucket-level-access --public-access-prevention
+gcloud storage buckets update "gs://finanzas-tfstate-$PROJECT_ID" --versioning
+
+cd infra/terraform
+cp terraform.tfvars.example terraform.tfvars   # completar; está en .gitignore
+terraform init -backend-config="bucket=finanzas-tfstate-$PROJECT_ID" -backend-config="prefix=finanzas/prod"
+
+# 1) APIs y contenedores de secretos primero: Cloud Run no arranca con secretos sin versión
+terraform apply -target=google_project_service.this -target=google_secret_manager_secret.this
+```
+
+2) Cargar los valores de los secretos (siguiente sección). 3) Aplicar todo:
+
+```bash
+terraform apply
+```
+
+`public_origin`: la URL de Cloud Run es fija, `https://finanzas-<PROJECT_NUMBER>.us-east1.run.app`
+(`gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)'`), así que se conoce
+antes del primer `apply`. Con dominio propio, usar ese origen.
+
+El primer `apply` deja el servicio con una imagen de ejemplo; la app real llega con
+`infra/deploy.sh` (Deploy y rollback).
+
+### Servicios externos (a mano)
+
+- **Neon**: proyecto free, Postgres 17, región `AWS us-east-1`, base `finanzas`. Copiar la URL
+  **pooled** y convertirla a `postgresql+psycopg://USER:PASS@ep-…-pooler.us-east-1.aws.neon.tech/finanzas?sslmode=require`.
+- **Phoenix Cloud**: crear espacio y API key; `otel_endpoint` en `terraform.tfvars` y la key en
+  `FINANZAS_OTEL_HEADERS`.
+- **OpenAI**: proyecto **solo de producción**, key propia y límite mensual (Costos).
 
 ## Secretos
 
-_(T022, T031)_
+Valores en Secret Manager, nunca en el repo, en `terraform.tfvars` ni en el historial del
+shell: `read -rs` los pide sin mostrarlos ni guardarlos.
+
+| Secreto | Valor |
+|---|---|
+| `finanzas-database-url` | URL de Neon (formato de arriba) |
+| `finanzas-openai-api-key` | key del proyecto de producción de OpenAI |
+| `finanzas-voice-note-secret` | aleatorio de 64 hex (`openssl rand -hex 32`) |
+| `finanzas-invited-emails` | lista JSON, **incluido el dueño**: `["dueno@…","ana@…","bea@…"]` |
+| `finanzas-otel-headers` | header de Phoenix Cloud (`api_key=…`); sin Phoenix: `x-unused=1` (Cloud Run exige una versión) |
+
+```bash
+add_secret() { read -rs -p "$1: " v; echo; printf '%s' "$v" | gcloud secrets versions add "$1" --data-file=-; unset v; }
+add_secret finanzas-database-url
+add_secret finanzas-openai-api-key
+openssl rand -hex 32 | tr -d '\n' | gcloud secrets versions add finanzas-voice-note-secret --data-file=-
+add_secret finanzas-invited-emails
+add_secret finanzas-otel-headers
+```
+
+Las instancias leen la versión `latest` al arrancar: tras cambiar un secreto, forzar una
+revisión nueva con `gcloud run services update finanzas --region=us-east1 --update-labels=rev=$(date +%s)`
+(o esperar al próximo arranque en frío).
 
 ### Rotación
 
@@ -26,11 +91,56 @@ deshabilitadas; las destruidas no cuentan). Al cambiar un valor:
 
 ## Deploy y rollback
 
-_(T022, T035)_
+Desde `main` limpio y sincronizado con `origin/main`:
+
+```bash
+PROJECT_ID=finanzas-prod-XXXXXX infra/deploy.sh
+```
+
+1. Cloud Build construye la imagen (raíz `Dockerfile`, `linux/amd64`) y la sube con la etiqueta
+   del commit.
+2. El job `finanzas-migrate` corre `alembic upgrade head`. **Si falla, el script termina sin
+   desplegar** y la revisión actual sigue atendiendo.
+3. Actualiza la imagen de los jobs `finanzas-ops` y `finanzas-backup`.
+4. Despliega la revisión nueva; Cloud Run solo le pasa tráfico si su sonda de arranque
+   (`/api/v1/health`) responde. Con una configuración inválida la app no arranca (spec 004
+   US3) y la revisión anterior sigue atendiendo.
+
+Rollback (el script imprime el comando con la revisión anterior):
+
+```bash
+gcloud run revisions list --service=finanzas --region=us-east1
+gcloud run services update-traffic finanzas --region=us-east1 --to-revisions=<revisión>=100
+```
+
+Las migraciones son compatibles con la versión anterior (solo agregan); un rollback de código
+no requiere revertir la base.
 
 ## Carga inicial
 
-_(T022, T050)_
+Elegir una opción antes de invitar a nadie (FR-007):
+
+- **A. Base vacía**: el primer deploy migra la base (incluye las categorías del sistema); el
+  dueño se registra como cualquier invitado y acepta la política.
+- **B. Traer los datos locales**: solo desde el PostgreSQL de `docker compose` (un `.db` de
+  SQLite no se puede restaurar en Postgres; en ese caso, opción A).
+
+  ```bash
+  # 1. Copia local (pg_dump del contenedor de Postgres, formato custom)
+  mkdir -p backups
+  docker compose exec -T db pg_dump -U finanzas --format=custom finanzas > backups/local.dump
+  # 2. Restaurar en Neon con la imagen de producción (trae pg_restore 17)
+  docker build -t finanzas:prod .
+  read -rs -p "URL de Neon: " NEON_URL; echo
+  docker run --rm -v "$PWD/backups:/b" -e FINANZAS_DATABASE_URL="$NEON_URL" finanzas:prod \
+    python -m finanzas.ops.backup restore /b/local.dump
+  # 3. Autorización del dueño (no pasó por el registro)
+  docker run --rm -e FINANZAS_DATABASE_URL="$NEON_URL" finanzas:prod \
+    python -m finanzas.ops.users consent --email dueno@example.com
+  unset NEON_URL
+  ```
+
+  Verificar: el resumen de saldos en producción coincide con el local, cuenta por cuenta.
 
 ## Procedimientos del titular
 
