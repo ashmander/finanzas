@@ -1,0 +1,167 @@
+openapi: 3.1.0
+info:
+  title: Finanzas API — 003 trazabilidad y calidad del registro
+  version: 1.2.0
+  description: |
+    Delta de contrato de la feature 003. Se agrega a los contratos de
+    specs/001-account-transactions/contracts/openapi.yaml y
+    specs/002-voice-entries/contracts/openapi.yaml (mismas convenciones: RFC 9457, cookie de
+    sesión y X-CSRF-Token en métodos mutantes). Todos los cambios son compatibles hacia atrás:
+    campos y endpoints nuevos y opcionales.
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+
+paths:
+  /voice-drafts:
+    post:
+      summary: (002) + devuelve note_id para enlazar el resultado del borrador (FR-012)
+      description: |
+        Sin cambios de entrada. La respuesta 200 agrega `note_id` (ver VoiceDraftResult).
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Borrador generado
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoiceDraftResult'
+
+  /voice-drafts/{note_id}/outcome:
+    post:
+      summary: Registrar si el borrador de voz se confirmó o descartó y qué campos se corrigieron
+      description: |
+        Solo telemetría: no persiste nada ni afecta movimientos o cuota (FR-012). El cliente lo
+        llama después de confirmar (POST /transactions o /transfers con éxito) o al descartar.
+        Nunca se envían valores, solo nombres de campos.
+      operationId: record_voice_outcome
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: note_id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{32}-[0-9a-f]{16}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoiceDraftOutcome'
+      responses:
+        '204':
+          description: Registrado
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: session
+
+  parameters:
+    RequestId:
+      name: X-Request-ID
+      in: header
+      required: false
+      description: |
+        Referencia de la operación generada por el cliente (FR-001, R1). Formato recomendado:
+        8 caracteres base32 Crockford con guion (`7K3F-9QXA`). Si falta o es inválida, el
+        servidor genera una. Aplica a **todas** las operaciones de la API.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9._-]{1,64}$'
+
+  headers:
+    RequestId:
+      description: Referencia de la operación (la enviada por el cliente o la generada).
+      schema:
+        type: string
+
+  responses:
+    Problem:
+      description: Error RFC 9457
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+  schemas:
+    Problem:
+      description: (001) + `reference` en **todas** las respuestas de error (FR-002).
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }
+        reference:
+          type: string
+          description: Referencia de la operación para soporte; igual al header X-Request-ID.
+          example: 7K3F-9QXA
+
+    VoiceDraftResult:
+      description: (002) + `note_id`.
+      type: object
+      required: [transcript, draft, quota, note_id]
+      properties:
+        transcript: { type: string }
+        draft:
+          $ref: '../../002-voice-entries/contracts/openapi.yaml#/components/schemas/VoiceDraft'
+        quota:
+          $ref: '../../002-voice-entries/contracts/openapi.yaml#/components/schemas/VoiceQuota'
+        note_id:
+          type: string
+          pattern: '^[0-9a-f]{32}-[0-9a-f]{16}$'
+          description: Identificador opaco de la nota para POST /voice-drafts/{note_id}/outcome.
+
+    CorrectableField:
+      type: string
+      enum: [kind, account, to_account, amount, date, description, category]
+      description: |
+        `account` = cuenta del gasto/ingreso u origen de la transferencia; `to_account` =
+        destino.
+
+    VoiceDraftOutcome:
+      type: object
+      required: [outcome, corrected_fields]
+      additionalProperties: false
+      properties:
+        outcome:
+          type: string
+          enum: [confirmed, discarded]
+        corrected_fields:
+          type: array
+          uniqueItems: true
+          maxItems: 7
+          items:
+            $ref: '#/components/schemas/CorrectableField'
+          description: Vacío si `discarded` o si se confirmó sin cambios.
