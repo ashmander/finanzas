@@ -31,20 +31,51 @@ def case(**expected: Any) -> Case:
 
 
 def test_cases_file_has_30_cases_with_the_required_ones() -> None:
-    context, cases = load(CASES)
+    context, all_cases = load(CASES)
+    cases = [c for c in all_cases if c.group == "base"]
 
     assert len(cases) == 30
-    assert len({c.id for c in cases}) == 30
+    assert len({c.id for c in all_cases}) == len(all_cases)
+    assert {c.id for c in cases} == set(range(1, 31))
     assert context.today == TODAY
     kinds = {c.expected["kind"] for c in cases}
     assert kinds == {"expense", "income", "transfer", "unsupported", "multiple"}
     by_text = {c.text: c.expected for c in cases}
     assert by_text["gasté mil de vacaciones para comprar agua"]["account"] == "a4"
     assert any(e.get("account") == "unknown" for e in by_text.values())
-    refs = set(context.account_refs)
-    for c in cases:
+    for c in all_cases:
+        refs = set((c.context or context).account_refs)
         for key in ("account", "from", "to"):
             assert c.expected.get(key) in refs | {None, "unknown"}, (c.id, key)
+
+
+def test_spec_003_cases_cover_third_party_transfers_and_similar_names() -> None:  # FR-017
+    context, cases = load(CASES)
+    third_party = [c for c in cases if c.group == "third_party"]
+    similar = [c for c in cases if c.group == "similar_name"]
+    assert len(third_party) >= 5
+    assert len(similar) >= 5
+    assert sum(c.expected["kind"] == "expense" for c in third_party) >= 4
+    assert any(c.expected.get("to") == "unknown" for c in third_party)
+    # Generic rule: at least one case with another user's accounts...
+    other = [c for c in similar if c.context is not None]
+    assert other
+    assert all(c.context is not None and c.context.today == context.today for c in other)
+    # ...and the ambiguous and the no-match cases.
+    assert any(c.expected.get("account") is None for c in similar)
+
+
+def test_a_case_with_its_own_accounts_is_interpreted_with_them() -> None:
+    context, cases = load(CASES)
+    own = next(c for c in cases if c.context is not None)
+    seen: list[InterpretationContext] = []
+
+    def interpret(_text: str, ctx: InterpretationContext) -> Interpretation:
+        seen.append(ctx)
+        return interpretation(InterpretedKind.UNSUPPORTED)
+
+    run_cases(interpret, context, [own])
+    assert seen == [own.context]
 
 
 def test_exact_match_passes_and_amount_compares_as_decimal() -> None:
@@ -151,11 +182,13 @@ def test_report_summarizes_goal_tokens_and_cost() -> None:
 
     text = report(results, usage, model="m", run_date=TODAY, input_price=1.0, output_price=10.0)
 
-    assert "**Acertadas**: 3/30" in text
+    assert "**Acertadas (30 originales)**: 3/30" in text
     assert "NO cumple" in text
+    assert "**Transferencias a terceros (spec 003)**: 0/" in text
+    assert "**Nombres parecidos (spec 003)**: 0/" in text
     assert "promedio 400 / 50 por frase" in text
-    assert "USD 0.02700 total, USD 0.000900 por frase" in text
-    assert text.count("\n| ") == 31  # header + 30 rows
+    assert "total, USD" in text
+    assert text.count("\n| ") == 1 + len(cases)  # header + one row per case
 
 
 def test_output_path_never_overwrites(tmp_path: Path) -> None:

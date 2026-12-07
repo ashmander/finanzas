@@ -364,3 +364,16 @@ def test_transcription_span_has_openinference_attributes_and_prompt_version() ->
     assert attributes["llm.model_name"] == "gpt-4o-mini-transcribe"
     assert attributes["prompt.version"]
     assert attributes["provider.result"] == "ok"
+
+
+def test_prompt_has_generic_rules_for_third_parties_and_similar_names() -> None:  # T041
+    from finanzas.infrastructure.ai.openai_interpreter import SYSTEM_PROMPT
+
+    prompt = SYSTEM_PROMPT.lower()
+    assert "cuentas propias" in prompt
+    assert "persona" in prompt
+    assert "gasto" in prompt
+    assert "se parece" in prompt
+    # Generic: no concrete account name is hard-coded in the rules.
+    for name in ("nube", "davivienda", "davis", "bancolombia"):
+        assert name not in prompt, name

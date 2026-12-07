@@ -203,16 +203,16 @@ regla genérica.
 
 ### Tests primero (deben fallar)
 
-- [ ] T040 [P] [US4] Ampliar backend/evals/voice/cases.yaml con al menos 5 casos de transferencia a terceros (persona, comercio, "a mi cuenta de X" inexistente → `unknown`) y 5 de nombres parecidos:
+- [X] T040 [P] [US4] Ampliar backend/evals/voice/cases.yaml con al menos 5 casos de transferencia a terceros (persona, comercio, "a mi cuenta de X" inexistente → `unknown`) y 5 de nombres parecidos:
   - "Nube"/"nú" → Nu y "Davis" → Davi, con un contexto de otro usuario;
   - dos candidatas → null/aclaración;
   - sin parecido → null.
   - El test de backend/tests/unit/evals/test_run_eval.py valida que el YAML carga y que cada caso nuevo tiene su resultado esperado.
-- [ ] T041 [P] [US4] Ampliar backend/tests/unit/infrastructure/test_openai_adapters.py: `SYSTEM_PROMPT` contiene la regla de transferencia solo entre cuentas propias y la de nombres parecidos, sin nombres de cuenta concretos (la regla es genérica, FR-016)
+- [X] T041 [P] [US4] Ampliar backend/tests/unit/infrastructure/test_openai_adapters.py: `SYSTEM_PROMPT` contiene la regla de transferencia solo entre cuentas propias y la de nombres parecidos, sin nombres de cuenta concretos (la regla es genérica, FR-016)
 
 ### Implementación
 
-- [ ] T042 [US4] Actualizar `SYSTEM_PROMPT` en backend/src/finanzas/infrastructure/ai/openai_interpreter.py con las reglas de research.md › R10 y subir `PROMPT_VERSION` (actualizar el hash de T027)
+- [X] T042 [US4] Actualizar `SYSTEM_PROMPT` en backend/src/finanzas/infrastructure/ai/openai_interpreter.py con las reglas de research.md › R10 y subir `PROMPT_VERSION` (actualizar el hash de T027)
 - [ ] T043 [US4] Correr `python -m evals.voice.run_eval` una vez con el proveedor real y guardar backend/evals/voice/results/<fecha>.md (meta SC-007: ≥ 90 % en los casos nuevos, sin regresión en los 30 originales)
 
 **Checkpoint**: resultado de la evaluación guardado y con la meta cumplida.
