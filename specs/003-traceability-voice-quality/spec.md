@@ -221,10 +221,9 @@ anterior; las trazas muestran el nuevo modelo.
   distinguen por tipo y resultado.
 - Peticiones sin sesión (login fallido, registro): se trazan sin usuario; nunca se registra el
   email intentado.
-- Un borrador de voz se confirma mucho después (otra sesión o recarga): si el enlace con la nota
-  se perdió, la confirmación se registra como "voz, sin nota enlazada" en lugar de fallar.
-- Un borrador de voz se edita y luego se confirma como manual: cuenta como confirmación de voz
-  con los campos cambiados.
+- Un borrador de voz se confirma después de perder el enlace con la nota (recarga u otra
+  sesión): la confirmación funciona igual, pero no se registra su resultado. Es mejor no tener
+  métrica que tener una falsa.
 - Ruido de fondo que supera el umbral sin voz: se envía (la 002 ya devuelve "no se entendió").
 - Navegador sin soporte para medir el nivel de audio: se omite la detección de silencio y se
   envía como hoy.
@@ -263,7 +262,9 @@ anterior; las trazas muestran el nuevo modelo.
 - **FR-009**: Las reglas de privacidad existentes (constitución V, ADR 0005, FR-011 de la 002)
   MUST aplicar a todo lo nuevo: sin montos, saldos, descripciones, nombres de cuenta o categoría,
   email, credenciales, tokens ni transcripciones en logs, trazas, mensajes de error ni URLs.
-- **FR-010**: Los logs y trazas MUST conservarse 90 días y borrarse después.
+- **FR-010**: Las trazas MUST conservarse 90 días y borrarse después. Los logs MUST
+  rotarse para que, con el uso esperado, no superen aproximadamente 90 días en local; al
+  desplegar en la nube, su retención MUST ser exactamente 90 días.
 
 **Calidad de la voz**
 
@@ -338,8 +339,9 @@ anterior; las trazas muestran el nuevo modelo.
 - **SC-005**: Para cualquier nota, el operador distingue si el problema fue de transcripción
   (silencio, pocas palabras, error del proveedor) o de interpretación (tipo, campos vacíos,
   cuenta no resuelta) sin ver su contenido.
-- **SC-006**: El 100 % de los borradores de voz confirmados o descartados quedan enlazados a su
-  nota con la lista de campos corregidos.
+- **SC-006**: Con conexión normal, al menos el 95 % de los borradores de voz confirmados o
+  descartados quedan enlazados a su nota con la lista de campos corregidos (el registro es
+  telemetría: si falla, no se bloquea al usuario).
 - **SC-007**: En la evaluación ampliada, los casos de transferencia a terceros y de cuentas de
   nombre corto pasan en al menos 90 %, sin bajar el resultado de los 30 casos originales.
 - **SC-008**: 0 notas enviadas al servidor tras Cancelar, silencio, duración < 1 s o Descartar

@@ -41,7 +41,7 @@ herramientas externas. La UI solo muestra el formato corto.
 | `status` | int | `422` | existente |
 | `outcome` | enum | `ok` · `business_error` · `unexpected_error` | |
 | `error_code` | string \| ausente | `account_archived` · `IntegrityError` | código de dominio o clase de excepción |
-| `error_where` | string \| ausente | `finanzas.application.transfers:create:88` | solo en `unexpected_error` |
+| `error_where` | string \| ausente | `finanzas.application.transfers:create:88` | en `business_error` y `unexpected_error` |
 | `duration_ms` | float | `41.2` | existente |
 
 Los 500 agregan una segunda línea `unhandled_exception` (`level=error`) con la traza de pila
@@ -101,6 +101,7 @@ Hijos: spans de SQLAlchemy (sentencia parametrizada, sin valores) y spans de voz
 | `prompt.version` | `STT_PROMPT_VERSION` |
 | `llm.token_count.prompt` / `.completion` / `.total` | tokens |
 | `llm.token_count.prompt_details.audio` | tokens de audio, si el proveedor los da |
+| `audio.provider_ms` | duración que factura el proveedor (antes `audio_ms`), si la reporta |
 | `latency_ms`, `outcome` (`ok` · `empty` · `error`), `error.code` | existentes |
 
 ### `voice.interpret` (hijo de `voice.draft`)

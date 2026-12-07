@@ -50,13 +50,13 @@ historias. **Bloquea** US1–US3.
 
 ### Implementación
 
-- [ ] T006 Implementar `new_request_ref(rand)` y su uso en `request_context_middleware` en backend/src/finanzas/infrastructure/logging.py: contextvar `ref` (renombra `request_id`, data-model.md › 2. Línea de log.ref) y header `X-Request-ID` de respuesta con la misma ref (research.md › R1)
+- [ ] T006 Implementar `new_request_ref(rand)` y su uso en `request_context_middleware` en backend/src/finanzas/infrastructure/logging.py: contextvar `ref` (renombra `request_id`, data-model.md › 2. Línea de log.ref) y header `X-Request-ID` de respuesta con la misma ref (research.md › R1). Actualizar todos los usos de `request_id` (`grep -rn request_id backend frontend`), incluidos backend/tests/integration/test_log_redaction.py y los tests de plataforma
 - [ ] T007 Ampliar backend/src/finanzas/infrastructure/tracing.py:
-  - `ALLOWED_ATTRIBUTES` = catálogo de data-model.md §3–§4, renombrando `audio_bytes` → `audio.bytes`, `notice_count` → `draft.notice_count`, `error_code` → `error.code`;
+  - `ALLOWED_ATTRIBUTES` = catálogo de data-model.md §3–§4, renombrando `audio_bytes` → `audio.bytes`, `notice_count` → `draft.notice_count`, `error_code` → `error.code`, `audio_ms` → `audio.provider_ms` en `voice.transcribe` (data-model.md › voice.transcribe.audio.provider_ms), para que no se pierda ningún atributo existente;
   - helper genérico `span(name, kind, **attrs)` que reemplaza `voice_span`, manteniendo el wrapper que filtra;
   - `browser_family()`, `duration_bucket(ms)` (data-model.md › voice.draft.audio.duration_bucket) y `current_note_id()` (data-model.md › 5. note_id).
   - Actualizar los llamadores existentes (application/voice.py, api/routes/voice.py, infrastructure/ai/*.py) sin cambiar su comportamiento.
-- [ ] T008 En `setup_tracing` de backend/src/finanzas/infrastructure/tracing.py, instrumentar el engine con `SQLAlchemyInstrumentor().instrument(engine=..., tracer_provider=..., enable_commenter=False)`. Desde backend/src/finanzas/main.py pasarle el engine. Si no hay endpoint de Phoenix, no hacer nada (research.md › R3)
+- [ ] T008 Crear `instrument_engine(engine)` en backend/src/finanzas/infrastructure/tracing.py: instrumenta con `SQLAlchemyInstrumentor().instrument(engine=..., tracer_provider=<proveedor activo>, enable_commenter=False)` **siempre que haya un proveedor activo**, sea el de Phoenix (`setup_tracing`) o el de los tests (`use_provider`). Sin proveedor no hace nada. Llamarlo desde `create_app` en backend/src/finanzas/main.py después de configurar el tracing. En backend/tests/conftest.py, el fixture del exportador en memoria instala el proveedor **antes** de crear la app, para que T011/T012 vean los spans de DB (research.md › R3)
 - [ ] T009 Agregar `reference: str | None` a `Problem` en backend/src/finanzas/api/schemas.py y rellenarlo en `problem_response` de backend/src/finanzas/api/errors.py con la ref del contexto (data-model.md › 5. Problem.reference). Incluye el 413 del middleware de backend/src/finanzas/main.py
 - [ ] T010 Regenerar el cliente TS (`pnpm gen:api`) en frontend/src/api/schema.d.ts con el delta de contracts/openapi.yaml, y agregar los casos de contrato 003 en backend/tests/contract/test_openapi_contract.py (Problem.reference, header X-Request-ID, VoiceDraftResult.note_id, POST /voice-drafts/{note_id}/outcome)
 
@@ -79,7 +79,10 @@ código visible → `jq` por `ref` y filtro en Phoenix muestran `create_transfer
   - éxito, error de negocio (`account_archived`), validación (422), no autenticado (401) y 500 forzado;
   - cada caso genera **una** línea `request` con todos los campos de data-model.md › 2. Línea de log (`operation` = nombre de la ruta, `route` = plantilla, sin query) y **un** span raíz con los atributos de data-model.md › 3. Span raíz;
   - estado del span ERROR si `outcome != ok`;
-  - spans hijos de SQLAlchemy presentes.
+  - spans hijos de SQLAlchemy presentes;
+  - en el 500, la línea `request` existe, la respuesta trae `X-Request-ID` y `Problem.reference`, y el span raíz tiene `error.type`/`error.where`;
+  - en el error de negocio, `error.where` apunta a la función que lanzó el `DomainError` (M1);
+  - con un exportador que lanza excepción, la respuesta sale igual y la línea de log existe (FR-008).
 - [ ] T012 [P] [US1] Test de redacción de **todas** las operaciones en backend/tests/integration/test_redaction_all.py:
   - recorre registro, login fallido y exitoso, cuentas, categorías, movimientos, transferencias, anulaciones, resumen y voz (con fakes);
   - usa datos centinela (monto `987654.32`, descripción `CENTINELA-DESC`, cuenta `CENTINELA-CTA`, email `centinela@example.com`);
@@ -102,14 +105,15 @@ código visible → `jq` por `ref` y filtro en Phoenix muestran `create_transfer
 
 - [ ] T017 [US1] En backend/src/finanzas/api/deps.py, `get_current_session` liga `user_id` a los contextvars de structlog y lo guarda en `request.state` tras autenticar (research.md › R2)
 - [ ] T018 [US1] En backend/src/finanzas/api/errors.py, cada handler guarda en `request.state` `outcome` y `error_code`:
-  - `business_error` + `exc.code` en dominio, validación, CSRF y rate limit;
-  - `unexpected_error` + nombre de la clase y `error_where` (último frame de `finanzas.*`) en `Exception`.
+  - `business_error` + `exc.code` en dominio, validación, CSRF y rate limit, más `error_where` (último frame de `finanzas.*` de la traza del `DomainError`) para ver en qué paso falló (data-model.md › 2. Línea de log.error_where);
+  - `unexpected_error` + nombre de la clase y `error_where` en `Exception`.
   - El handler de 500 deja de pasar el mensaje original.
 - [ ] T019 [US1] Implementar el procesador `safe_exc_info` en backend/src/finanzas/infrastructure/logging.py, antes de `format_exc_info` (research.md › R4)
 - [ ] T020 [US1] Ampliar `request_context_middleware` en backend/src/finanzas/infrastructure/logging.py y backend/src/finanzas/infrastructure/tracing.py:
   - abre el span raíz `"{METHOD} {route}"` (kind SERVER, `openinference.span.kind=CHAIN`) antes de `call_next` para que los spans de DB y voz queden como hijos;
   - al terminar, toma `operation`/`route` del `request.scope["route"]`, y `user_id`/`outcome`/`error_code` de `request.state`;
   - escribe los atributos de data-model.md › 3. Span raíz y la línea de log de data-model.md › 2. Línea de log, con nivel según `outcome`;
+  - **errores 500**: el handler de `Exception` corre en `ServerErrorMiddleware`, fuera de este middleware, así que `call_next` lanza la excepción. Envolver `call_next` en `try/except Exception`: marcar `outcome=unexpected_error`, `error_code`, `error.type` y `error.where`; escribir la línea `request` (status 500) y cerrar el span en ERROR en un `finally`; volver a lanzar la excepción. El header `X-Request-ID` del 500 lo pone `problem_response` (T009);
   - si exportar falla, no afecta la respuesta (FR-008).
 - [ ] T021 [P] [US1] Crear frontend/src/api/reference.ts con `newReference()` (base32 Crockford, `crypto.getRandomValues`, formato data-model.md › Referencia de operación.Formato)
 - [ ] T022 [US1] En frontend/src/api/client.ts: el middleware pone `X-Request-ID` en cada request; `ApiError` gana `reference`/`occurredAt`; nueva clase `NetworkError`; `unwrap` envuelve los fallos de `fetch` (research.md › R13)
@@ -145,7 +149,7 @@ al confirmar o descartar, los campos corregidos, todo sin contenido.
   - emite `voice.outcome` con los atributos y el link de data-model.md › voice.outcome;
   - no cambia la cuota.
 - [ ] T029 [P] [US2] Test unitario de `correctedFields(draft, submitted)` en frontend/tests/unit/voice.test.tsx: cada `CorrectableField` (data-model.md › CorrectableField) se detecta; `account` = cuenta u origen y `to_account` = destino; sin cambios → `[]`; cambiar tipo de gasto a transferencia marca `kind` y los campos de cuenta afectados
-- [ ] T030 [P] [US2] Test de componente en frontend/tests/unit/voice.test.tsx: al confirmar con éxito se llama `recordVoiceOutcome(note_id, confirmed, fields)` después de la mutación de 001; al descartar, con `discarded` y `[]`; si `recordVoiceOutcome` falla, no se muestra error y el flujo sigue
+- [ ] T030 [P] [US2] Test de componente en frontend/tests/unit/voice.test.tsx: al confirmar con éxito se llama `recordVoiceOutcome(note_id, confirmed, fields)` después de la mutación de 001; al descartar, con `discarded` y `[]`; si `recordVoiceOutcome` falla por red o 5xx se reintenta una vez; si vuelve a fallar, no se muestra error y el flujo sigue
 
 ### Implementación
 
@@ -155,9 +159,9 @@ al confirmar o descartar, los campos corregidos, todo sin contenido.
 - [ ] T034 [US2] En backend/src/finanzas/api/routes/voice.py:
   - `voice.draft` escribe los atributos de data-model.md › voice.draft (UA vía `browser_family`, `duration_bucket`, `draft.null_fields`, `*_resolved`);
   - la respuesta incluye `note_id`;
-  - nuevo `POST /voice-drafts/{note_id}/outcome` (`record_voice_outcome`, auth + CSRF) que valida con `VoiceDraftOutcomeIn` en backend/src/finanzas/api/schemas.py, emite el span `voice.outcome` con link y la línea de log `voice_outcome`, y responde 204 (research.md › R7).
-- [ ] T035 [P] [US2] Crear frontend/src/features/voice/corrections.ts con `correctedFields()` puro
-- [ ] T036 [US2] En frontend/src/features/voice/api.ts y hooks.ts, agregar `recordVoiceOutcome` / `useRecordVoiceOutcome`, sin reintentos y con `console.warn` si falla. En frontend/src/features/voice/VoiceDraftForm.tsx, llamarlo tras confirmar con éxito o al descartar, pasando el `note_id` del resultado
+  - nuevo `POST /voice-drafts/{note_id}/outcome` (`record_voice_outcome`, auth + CSRF) que valida con `VoiceDraftOutcomeIn` en backend/src/finanzas/api/schemas.py (data-model.md › VoiceDraftOutcome.outcome, VoiceDraftOutcome.corrected_fields, CorrectableField; `note_id` según data-model.md › 5. note_id), comparte el limitador por minuto de voz (`voice_limiter`) para evitar un flujo masivo de spans, emite el span `voice.outcome` con link y la línea de log `voice_outcome`, y responde 204 (research.md › R7).
+- [ ] T035 [P] [US2] Crear frontend/src/features/voice/corrections.ts con `correctedFields()` puro, que devuelve solo valores de data-model.md › CorrectableField, sin repetidos (data-model.md › VoiceDraftOutcome.corrected_fields)
+- [ ] T036 [US2] En frontend/src/features/voice/api.ts y hooks.ts, agregar `recordVoiceOutcome` / `useRecordVoiceOutcome`, con **un** reintento ante error de red o 5xx (meta SC-006 ≥ 95 %) y `console.warn` si falla de nuevo, sin mostrar error al usuario. En frontend/src/features/voice/VoiceDraftForm.tsx, llamarlo tras confirmar con éxito o al descartar, pasando el `note_id` del resultado
 
 **Checkpoint**: quickstart.md › Escenario 5 pasa; Phoenix muestra el costo por nota.
 

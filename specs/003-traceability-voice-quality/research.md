@@ -136,7 +136,7 @@ completo ayuda a identificar el dispositivo).
 - Nuevo `POST /voice-drafts/{note_id}/outcome` con body `{ outcome: "confirmed" | "discarded",
   corrected_fields: [...] }`, que responde 204. El frontend lo llama **después** de que
   `POST /transactions` o `/transfers` responde ok, o al tocar Descartar. Lo hace sin bloquear
-  la UI: si falla no se reintenta ni se muestra error (es telemetría).
+  la UI: ante error de red o 5xx se reintenta una vez; si vuelve a fallar no se muestra error (es telemetría; SC-006 ≥ 95 %).
 - El backend no persiste nada. Emite un span `voice.outcome` con `voice.note_id`, `user.id`,
   `outcome`, `corrected.count` y un booleano `corrected.<campo>` por cada campo (`kind`,
   `account`, `to_account`, `amount`, `date`, `description`, `category`). También deja una
