@@ -75,6 +75,7 @@ PROVIDER_ATTRIBUTES = frozenset(
         "latency_ms",
         "provider.result",
         "kind",
+        "interpret.ambiguous_account",
     }
 )
 CORRECTABLE_FIELDS = (

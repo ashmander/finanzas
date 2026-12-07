@@ -218,3 +218,51 @@ cases:
     # Sin parecido con ninguna cuenta: nombra una tarjeta que no existe.
     text: "pagué 15 mil con la tarjeta Falabella"
     expected: { kind: expense, account: unknown, amount: "15000", date: null }
+
+  # --- Notas reales (2026-12-07) ----------------------------------------------------------
+  # Las 10 notas grabadas por el usuario en la migración de STT (results/2026-12-07-stt.md),
+  # escritas con ortografía normal (como las entrega la transcripción). Sirven para repetir
+  # la interpretación sin audio; si una falla aquí pero salió bien en la app (o al revés),
+  # el problema está en la transcripción. Con `today` = 2026-12-02 (miércoles): "el jueves de
+  # la semana pasada" = 2026-11-26 y "el sábado pasado" = 2026-11-28.
+  - id: 45
+    group: real_notes
+    text: "transferí 7 mil con Bancolombia para comprar mazamorra"
+    expected: { kind: expense, account: a2, amount: "7000", date: null }
+  - id: 46
+    group: real_notes
+    # En la app salió 100 mil (corregido a mano): con el texto, ¿falla el intérprete?
+    text: "transferí 200 mil de Nu a Bancolombia"
+    expected: { kind: transfer, from: a1, to: a2, amount: "200000", date: null }
+  - id: 47
+    group: real_notes
+    text: "compré un buzo de 50 mil con Nu"
+    expected: { kind: expense, account: a1, amount: "50000", date: null }
+  - id: 48
+    group: real_notes
+    text: "transferí 200 mil de Bancolombia a Nu"
+    expected: { kind: transfer, from: a2, to: a1, amount: "200000", date: null }
+  - id: 49
+    group: real_notes
+    text: "reservé una habitación de hotel, de 100 mil con Nu"
+    expected: { kind: expense, account: a1, amount: "100000", date: null }
+  - id: 50
+    group: real_notes
+    text: "compré 20 buñuelos, que dan un total de 24 mil pesos con Bancolombia"
+    expected: { kind: expense, account: a2, amount: "24000", date: null }
+  - id: 51
+    group: real_notes
+    text: "el jueves de la semana pasada pagué 15 K de fútbol con Bancolombia"
+    expected: { kind: expense, account: a2, amount: "15000", date: "2026-11-26" }
+  - id: 52
+    group: real_notes
+    text: "el sábado pasado pagué 341 mil 200 en Makro para cena navideña con Bancolombia"
+    expected: { kind: expense, account: a2, amount: "341200", date: "2026-11-28" }
+  - id: 53
+    group: real_notes
+    text: "compré 5 lukas de mazamorra con Nu"
+    expected: { kind: expense, account: a1, amount: "5000", date: null }
+  - id: 54
+    group: real_notes
+    text: "me pagaron 230 mil de una cuota de un préstamo a Bancolombia"
+    expected: { kind: income, account: a2, amount: "230000", date: null }

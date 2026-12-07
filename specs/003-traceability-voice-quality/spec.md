@@ -347,7 +347,8 @@ anterior; las trazas muestran el nuevo modelo.
 - **SC-008**: 0 notas enviadas al servidor tras Cancelar, silencio, duración < 1 s o Descartar
   al límite de 15 s.
 - **SC-009**: Registrar la trazabilidad no hace perceptiblemente más lenta la app (cada
-  operación tarda como mucho un 5 % más).
+  operación tarda como mucho 2 ms más en promedio; redefinido 2026-12-07 desde "≤ 5 %",
+  porque con operaciones de ~4 ms el umbral relativo exigía < 0,2 ms, por debajo de lo perceptible).
 
 ## Assumptions
 

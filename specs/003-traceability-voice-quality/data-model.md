@@ -131,6 +131,7 @@ falla.
 | `schema.version` | `SCHEMA_VERSION` |
 | `llm.token_count.prompt` / `.completion` / `.total` | tokens |
 | `provider.result` (`ok` · `error`, antes `outcome`), `latency_ms`, `kind`, `error.code` | |
+| `interpret.ambiguous_account` | `true` si el código vació una cuenta que el modelo eligió entre varias parecidas (US4) |
 
 **Nunca**: `input.value`, `output.value`, `llm.input_messages`, `llm.output_messages`,
 `llm.invocation_parameters` (incluiría el esquema con refs, que no es sensible pero sí

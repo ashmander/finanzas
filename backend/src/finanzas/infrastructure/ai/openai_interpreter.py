@@ -21,11 +21,12 @@ from finanzas.domain.voice import (
     Interpretation,
     InterpretationContext,
     InterpretedKind,
+    drop_ambiguous_accounts,
 )
 from finanzas.infrastructure.tracing import span
 
 # Bump when SYSTEM_PROMPT / response_schema change (test_prompt_versions.py guards it).
-PROMPT_VERSION = "2026-12-06.1"
+PROMPT_VERSION = "2026-12-07.2"
 SCHEMA_VERSION = "2026-12-04.1"
 
 SYSTEM_PROMPT = """\
@@ -44,7 +45,9 @@ Reglas:
 - Nombres parecidos: la transcripción puede escribir mal el nombre de una cuenta. Si una
   palabra se parece en sonido o escritura al nombre de UNA sola cuenta del contexto y la
   frase la usa como cuenta ("con la", "desde", "a la", "en la"), usa esa cuenta. Si se
-  parece a varias cuentas, usa null. Si no se parece a ninguna, aplica la regla anterior.
+  parece a varias cuentas o coincide con una parte común de varios nombres (p. ej. la nota
+  nombra solo el banco y hay más de una cuenta de ese banco), usa null: no elijas una.
+  Si no se parece a ninguna, aplica la regla anterior.
 - amount: número decimal sin separadores de miles ni símbolo, en la moneda de la cuenta.
   Interpreta expresiones coloquiales: "50 mil" o "50 lucas" = 50000; "2 palos" o
   "2 millones" = 2000000; "3 millones 200" = 3200000. Si no se dice monto, null.
@@ -57,7 +60,8 @@ Reglas:
   propia), es un gasto (expense): la cuenta de origen va en account_ref y el destino en
   description. Usa "unknown" solo si la nota habla de una cuenta propia que no está en el
   contexto (p. ej. "a mi cuenta de ...").
-- Transferencia: si la nota no dice de qué cuenta sale o a cuál llega, usa null en esa ref.
+- Transferencia: si la nota no dice de qué cuenta sale o a cuál llega, usa null en esa ref
+  (no "unknown": "unknown" es solo para una cuenta que la nota SÍ nombra).
   Nunca deduzcas el origen ni el destino.
 - kind "unsupported" si la nota no es gasto, ingreso ni transferencia (p. ej. una
   pregunta). kind "multiple" si describe más de un movimiento.
@@ -171,8 +175,15 @@ class OpenAICompatibleInterpreter:
             except ValueError:
                 current.set({"provider.result": "error", "error.code": "invalid_output"})
                 raise VoiceProviderError from None
-            current.set({"provider.result": "ok", "kind": result.kind.value})
-            return result
+            checked = drop_ambiguous_accounts(result, transcript, context)
+            current.set(
+                {
+                    "provider.result": "ok",
+                    "kind": result.kind.value,
+                    "interpret.ambiguous_account": checked != result,
+                }
+            )
+            return checked
 
 
 def _parse(content: str | None, context: InterpretationContext) -> Interpretation:

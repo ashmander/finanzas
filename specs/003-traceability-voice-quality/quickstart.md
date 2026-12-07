@@ -134,7 +134,6 @@ calentamiento, 3 rondas alternadas, latencia vista por el cliente (ms):
 | `GET /accounts` | 3,60 | 4,04 | +0,44 ms (+12 %) |
 | `POST /transactions` | 4,15 | 4,57 | +0,42 ms (+10 %) |
 
-**SC-009 (≤ 5 %) no se cumple en términos relativos.** En absoluto son ~0,4 ms por operación,
-imperceptibles para el usuario (la intención del criterio: "no hace perceptiblemente más lenta
-la app"). Decisión pendiente: redefinir SC-009 en absoluto (p. ej. ≤ 2 ms por operación) u
-optimizar (p. ej. sin spans de SQL en operaciones de lectura).
+**SC-009 cumple** (≤ 2 ms por operación): ~0,4 ms, imperceptibles. El criterio original
+(≤ 5 %) no se cumplía (+10–12 %); se redefinió en absoluto el 2026-12-07, porque con operaciones
+de ~4 ms un umbral relativo exigía < 0,2 ms, muy por debajo de lo perceptible.

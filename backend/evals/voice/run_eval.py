@@ -44,6 +44,7 @@ GROUP_GOAL = 0.9  # spec 003 SC-007: at least 90 % of each new group
 GROUPS = {
     "third_party": "Transferencias a terceros (spec 003)",
     "similar_name": "Nombres parecidos (spec 003)",
+    "real_notes": "Notas reales 2026-12-07 (migración de STT)",
 }
 
 Interpret = Callable[[str, InterpretationContext], Interpretation]

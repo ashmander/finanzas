@@ -16,7 +16,7 @@ from finanzas.domain.voice import ContextAccount, ContextCategory, Interpretatio
 from finanzas.infrastructure.ai import openai_interpreter, openai_stt
 
 PINNED = {
-    "interpreter_prompt": ("2026-12-06.1", "ca8439e147bcf04a"),
+    "interpreter_prompt": ("2026-12-07.2", "ba479aa9b35eff77"),
     "interpreter_schema": ("2026-12-04.1", "53b3a929e49811d3"),
     "stt_prompt": ("2026-12-06.1", "7697e5d913dcdf5a"),
 }

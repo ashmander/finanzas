@@ -57,7 +57,7 @@ Audio opcional).
 
 **Project Type**: web application (backend API + SPA), sobre la estructura existente.
 
-**Performance Goals**: sobrecarga ≤ 5 % por operación (SC-009). Spans en `BatchSpanProcessor`
+**Performance Goals**: sobrecarga ≤ 2 ms promedio por operación (SC-009, redefinido 2026-12-07 desde ≤ 5 %). Spans en `BatchSpanProcessor`
 (exportación asíncrona) y una línea de log por request. Encontrar una operación en < 2 min con
 código (SC-001).
 

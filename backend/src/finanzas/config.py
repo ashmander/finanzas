@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     stt_provider: AiProvider = "disabled"
     llm_provider: AiProvider = "disabled"
     openai_api_key: SecretStr | None = None
-    stt_model: str = "gpt-4o-mini-transcribe"
+    stt_model: str = "gpt-transcribe"
     llm_model: str = "gpt-5.4-mini"
     llm_base_url: str | None = None
     voice_max_seconds: int = 15

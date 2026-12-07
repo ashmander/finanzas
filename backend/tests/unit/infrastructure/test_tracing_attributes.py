@@ -58,6 +58,7 @@ CATALOG = {
     "latency_ms",
     "provider.result",
     "kind",
+    "interpret.ambiguous_account",
     # voice.outcome
     "voice.decision",
     "corrected.count",

@@ -81,14 +81,14 @@ def test_transcription_sends_language_model_and_hints() -> None:
         assert request.url.path.endswith("/audio/transcriptions")
         return httpx2.Response(200, json={"text": "  ayer pagué 50 mil  "})
 
-    stt = OpenAISpeechToText(client(handler), model="gpt-4o-mini-transcribe")
+    stt = OpenAISpeechToText(client(handler), model="gpt-transcribe")
 
     text = stt.transcribe(b"\x1aE\xdf\xa3audio", "audio/webm;codecs=opus", hints=["Nu", "Rappi"])
 
     assert text == "ayer pagué 50 mil"
     body = seen[0]
     assert b'name="model"' in body
-    assert b"gpt-4o-mini-transcribe" in body
+    assert b"gpt-transcribe" in body
     assert b'name="language"' in body
     assert b"\r\nes\r\n" in body
     assert b'name="prompt"' in body
@@ -109,7 +109,7 @@ def test_transcription_sends_language_model_and_hints() -> None:
 def test_silence_echoing_the_prompt_is_an_empty_transcript(echo: str) -> None:
     # T050 note 11: 3 s of silence came back as the prompt itself → must be 422, not a draft.
     stt = OpenAISpeechToText(
-        client(lambda _: httpx2.Response(200, json={"text": echo})), model="gpt-4o-mini-transcribe"
+        client(lambda _: httpx2.Response(200, json={"text": echo})), model="gpt-transcribe"
     )
 
     assert stt.transcribe(b"audio", "audio/webm", hints=["Nu", "Bancolombia"]) == ""
@@ -118,7 +118,7 @@ def test_silence_echoing_the_prompt_is_an_empty_transcript(echo: str) -> None:
 def test_a_real_note_mentioning_transfers_is_kept() -> None:
     text = "pasé 200 mil de Bancolombia a la Nu, es una transferencia"
     stt = OpenAISpeechToText(
-        client(lambda _: httpx2.Response(200, json={"text": text})), model="gpt-4o-mini-transcribe"
+        client(lambda _: httpx2.Response(200, json={"text": text})), model="gpt-transcribe"
     )
 
     assert stt.transcribe(b"audio", "audio/webm", hints=["Nu"]) == text
@@ -155,7 +155,7 @@ def test_transcription_records_billed_usage_in_the_span(
     try:
         stt = OpenAISpeechToText(
             client(lambda _: httpx2.Response(200, json={"text": "hola", "usage": usage})),
-            model="gpt-4o-mini-transcribe",
+            model="gpt-transcribe",
         )
         stt.transcribe(b"audio", "audio/webm", hints=[])
     finally:
@@ -354,14 +354,14 @@ def test_transcription_span_has_openinference_attributes_and_prompt_version() ->
     try:
         OpenAISpeechToText(
             client(lambda _: httpx2.Response(200, json={"text": "hola"})),
-            model="gpt-4o-mini-transcribe",
+            model="gpt-transcribe",
         ).transcribe(b"audio", "audio/webm", hints=["Nu"])
     finally:
         tracing.use_provider(None)
     (span,) = exporter.get_finished_spans()
     attributes = dict(span.attributes or {})
     assert attributes["openinference.span.kind"] == "LLM"
-    assert attributes["llm.model_name"] == "gpt-4o-mini-transcribe"
+    assert attributes["llm.model_name"] == "gpt-transcribe"
     assert attributes["prompt.version"]
     assert attributes["provider.result"] == "ok"
 

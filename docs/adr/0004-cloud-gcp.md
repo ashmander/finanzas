@@ -23,7 +23,7 @@ modelos abiertos (Ollama) en la nube exige GPU, que encendida cuesta cientos de 
   costo fijo (~USD 10–30/mes).
 - **Backups**: `backup.sh` (`pg_dump`) a Cloud Storage disparado por Cloud Scheduler, además
   del historial propio de Neon (constitución V: backups con restauración probada).
-- **IA**: OpenAI para STT (`gpt-4o-mini-transcribe`) y LLM (modelo *mini*), detrás de los
+- **IA**: OpenAI para STT (`gpt-transcribe`; antes `gpt-4o-mini-transcribe`, retirado 2027-02-26) y LLM (modelo *mini*), detrás de los
   ports `SpeechToText` e `IntentParser`. El proveedor se elige por configuración
   (`STT_PROVIDER`, `LLM_PROVIDER`); Ollama, Claude u otros quedan como adapters alternativos.
   No se despliegan modelos propios en GPU.

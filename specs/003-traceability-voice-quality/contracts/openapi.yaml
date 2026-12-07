@@ -86,10 +86,10 @@ components:
       description: |
         Referencia de la operación generada por el cliente (FR-001, R1). Formato recomendado:
         8 caracteres base32 Crockford con guion (`7K3F-9QXA`). Si falta o es inválida, el
-        servidor genera una. Aplica a **todas** las operaciones de la API.
+        servidor genera una (válida: `^[A-Za-z0-9._-]{1,64}$`). Aplica a **todas** las
+        operaciones de la API. Sin `pattern` en el schema: un valor inválido no se rechaza.
       schema:
         type: string
-        pattern: '^[A-Za-z0-9._-]{1,64}$'
 
   headers:
     RequestId:

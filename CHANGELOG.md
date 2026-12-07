@@ -27,6 +27,14 @@ trazabilidad y calidad del registro ([spec 003](specs/003-traceability-voice-qua
   (`python -m evals.voice.drift_report`).
 - Phoenix con versión fija y retención de 90 días; logs del backend con rotación.
 
+### Changed (003)
+
+- Transcripción con **`gpt-transcribe`** (reemplaza a `gpt-4o-mini-transcribe`, que se retira el
+  2027-02-26). Reconoce mejor nombres cortos como "Nu". Costo por nota ~USD 0,0015
+  ([evaluación](backend/evals/voice/results/2026-12-07-stt.md)).
+- Si la nota nombra solo lo que comparten dos cuentas ("Bancolombia" con "Bancolombia Ahorros"
+  y "Bancolombia Corriente"), la cuenta queda por elegir aunque el modelo haya escogido una.
+
 ### Added
 
 - **Registro por voz** (página *Voz*): se graba una nota de hasta 15 s y se recibe un

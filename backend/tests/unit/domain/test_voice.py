@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -11,6 +11,7 @@ from finanzas.domain.accounts import Account
 from finanzas.domain.categories import Category, CategoryKind
 from finanzas.domain.voice import (
     UNKNOWN_ACCOUNT_REF,
+    ContextAccount,
     Interpretation,
     InterpretationContext,
     InterpretedKind,
@@ -19,6 +20,7 @@ from finanzas.domain.voice import (
     VoiceNotice,
     build_context,
     build_draft,
+    drop_ambiguous_accounts,
 )
 
 NOW = datetime(2026, 12, 2, 15, 0, tzinfo=UTC)
@@ -388,3 +390,73 @@ def test_transfer_future_date_and_invalid_amount_block_confirmation() -> None:
     assert draft.amount is None
     assert draft.notices == (VoiceNotice.INVALID_AMOUNT, VoiceNotice.FUTURE_DATE)
     assert not draft.confirmable
+
+
+# --- spec 003 US4: an account the note does not tell apart stays missing ----------------------
+
+
+def _ambiguity_context(*names: str) -> InterpretationContext:
+    accounts = [ContextAccount(f"b{i}", n, "COP") for i, n in enumerate(names, 1)]
+    return InterpretationContext.of(
+        today=date(2026, 12, 2),
+        accounts=accounts,
+        categories=[],
+        account_ids={a.ref: uuid4() for a in accounts},
+        category_ids={},
+    )
+
+
+def _expense(account_ref: str | None) -> Interpretation:
+    return Interpretation(
+        kind=InterpretedKind.EXPENSE,
+        account_ref=account_ref,
+        from_account_ref=None,
+        to_account_ref=None,
+        category_ref=None,
+        amount="60000",
+        date=None,
+        description=None,
+    )
+
+
+@pytest.mark.parametrize(
+    ("names", "transcript", "chosen", "expected"),
+    [
+        # Only the shared word was said: two candidates → missing (eval case 43).
+        (("Bancolombia Ahorros", "Bancolombia Corriente"), "pagué con Bancolombia", "b1", None),
+        # Something that tells them apart was said, accents and case aside.
+        (("Bancolombia Ahorros", "Bancolombia Corriente"), "con la de AHORROS", "b1", "b1"),
+        (("Nu", "Nu Cajita"), "pagué con la Nu", "b1", "b1"),  # named in full
+        (("Nu", "Nu Cajita"), "pagué con la Nu", "b2", None),  # "cajita" never said
+        # Misheard name, nothing shared with another account: the model's match stands.
+        (("Nu", "Bancolombia"), "pagué con la Nube", "b1", "b1"),
+        (("Nu", "Bancolombia"), "pagué algo", None, None),
+        (("Nu", "Bancolombia"), "con una cuenta nueva", "unknown", "unknown"),
+    ],
+)
+def test_drop_ambiguous_accounts(
+    names: tuple[str, ...], transcript: str, chosen: str | None, expected: str | None
+) -> None:
+    context = _ambiguity_context(*names)
+
+    result = drop_ambiguous_accounts(_expense(chosen), transcript, context)
+
+    assert result.account_ref == expected
+
+
+def test_drop_ambiguous_accounts_checks_both_transfer_ends() -> None:
+    context = _ambiguity_context("Bancolombia Ahorros", "Bancolombia Corriente", "Nu")
+    transfer = Interpretation(
+        kind=InterpretedKind.TRANSFER,
+        account_ref=None,
+        from_account_ref="b2",
+        to_account_ref="b3",
+        category_ref=None,
+        amount="1000",
+        date=None,
+        description=None,
+    )
+
+    result = drop_ambiguous_accounts(transfer, "pasé mil de Bancolombia a la Nu", context)
+
+    assert (result.from_account_ref, result.to_account_ref) == (None, "b3")

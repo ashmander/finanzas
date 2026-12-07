@@ -7,8 +7,10 @@ never registered without the user's confirmation, which goes through the 001 use
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
@@ -172,6 +174,49 @@ class Interpretation:
     amount: str | None
     date: str | None
     description: str | None
+
+
+def _words(text: str) -> frozenset[str]:
+    """Lowercase words without accents: "Bancolombia Ahorros" → {"bancolombia", "ahorros"}."""
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    return frozenset(re.findall(r"[a-z0-9]+", plain))
+
+
+def _is_ambiguous(ref: str | None, said: frozenset[str], context: InterpretationContext) -> bool:
+    """The note only names what the chosen account shares with another one (spec 003 US4).
+
+    "con Bancolombia" when the user has "Bancolombia Ahorros" and "Bancolombia Corriente":
+    "bancolombia" is in both names and nothing that tells them apart was said.
+    """
+    chosen = context.account(ref)
+    if chosen is None:
+        return False
+    name = _words(chosen.name)
+    if name <= said:
+        return False  # named in full
+    for other in context.accounts:
+        shared = name & _words(other.name)
+        if other.ref != ref and shared & said and not (name - shared) & said:
+            return True
+    return False
+
+
+def drop_ambiguous_accounts(
+    interpretation: Interpretation, transcript: str, context: InterpretationContext
+) -> Interpretation:
+    """Rule in code, not only in the prompt: the model picked one of two similar accounts in
+    some eval runs (case 43). An ambiguous account stays missing, so the user chooses it."""
+    said = _words(transcript)
+
+    def keep(ref: str | None) -> str | None:
+        return None if _is_ambiguous(ref, said, context) else ref
+
+    return replace(
+        interpretation,
+        account_ref=keep(interpretation.account_ref),
+        from_account_ref=keep(interpretation.from_account_ref),
+        to_account_ref=keep(interpretation.to_account_ref),
+    )
 
 
 # --- Draft -----------------------------------------------------------------------------------
