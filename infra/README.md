@@ -158,7 +158,30 @@ Elegir una opción antes de invitar a nadie (FR-007):
 
 ## Procedimientos del titular
 
-_(T056)_
+Ley 1581: consultas (copia de datos) en **≤ 10 días hábiles**, reclamos (rectificar, suprimir,
+revocar) en **≤ 15**. Llegan al contacto de la política. Anotar cada solicitud (fecha, tipo,
+fecha de respuesta) en un registro privado, sin copiar los datos del usuario.
+
+Comandos (`python -m finanzas.ops.users`), con la imagen de producción y la URL de Neon:
+
+```bash
+docker build -t finanzas:prod .
+read -rs -p "URL de Neon: " NEON_URL; echo
+ops() { docker run --rm -i -v "$PWD/backups:/b" -e FINANZAS_DATABASE_URL="$NEON_URL" finanzas:prod python -m finanzas.ops.users "$@"; }
+```
+
+| Solicitud | Comando | Dónde |
+|---|---|---|
+| Copia de sus datos | `ops export --email E --out /b/E.json` | **Local** (la salida tiene datos personales y no debe ir a Cloud Logging). Enviar el JSON por un canal privado y borrarlo después. |
+| Eliminar cuenta | `ops delete --email E --confirm E` | Local o job: `gcloud run jobs execute finanzas-ops --region=us-east1 --args=finanzas.ops.users,delete,--email,E,--confirm,E` |
+| Olvidó su contraseña | `ops reset-password --email E` | **Local**. Imprime una contraseña temporal una sola vez y cierra sus sesiones; entregarla por el canal acordado (no por el mismo email si se sospecha acceso indebido) y pedir que la cambie. |
+| Usuario migrado sin autorización | `ops consent --email E` | Local (Carga inicial). |
+
+La eliminación borra en una transacción la cuenta, sus sesiones, su autorización y todos sus
+movimientos; los demás usuarios no cambian. Las copias de seguridad la conservan hasta 35 días
+(se informa en la política).
+
+`unset NEON_URL` al terminar.
 
 ## Copias y restauración
 
