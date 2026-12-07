@@ -101,7 +101,7 @@ Terraform ≥ 1.9.
 
 | Principio | Cumplimiento en este plan | Estado |
 |---|---|---|
-| I. Integridad Financiera | No cambia cálculos ni movimientos. La exportación usa montos como string decimal con moneda. Excepción: eliminar la cuenta borra movimientos (derecho de supresión), justificado abajo. La restauración se valida comparando saldos. | ⚠️ justificado |
+| I. Integridad Financiera | No cambia cálculos ni movimientos. La exportación usa montos enteros en unidades menores junto a su moneda (data-model.md › Exportación de datos). Excepción: eliminar la cuenta borra movimientos (derecho de supresión), justificado abajo. La restauración se valida comparando saldos. | ⚠️ justificado |
 | II. Test-First | Cada regla nueva (configuración, invitación, autorización, IP, encabezados, SPA y comandos `ops`) lleva un test que primero falla. Tests deterministas: reloj inyectado y XFF construido en el test. Lo de nube se valida en el quickstart, no en CI. | ✅ |
 | III. Capas | Invitación y autorización en `application/auth.py`. `DataConsent` en `domain`. Repositorio en `infrastructure`. `client_ip`, encabezados y SPA en `api`/`main`. La política es contenido en `application`. Los comandos `ops` usan los repositorios y la unidad de trabajo. | ✅ |
 | IV. Contrato primero | Delta en [contracts/openapi.yaml](./contracts/openapi.yaml) y cliente TS regenerado en el mismo PR. El campo obligatorio en el registro es incompatible y se queda en `/api/v1` por la excepción de la constitución 1.1.0 (IV): el único consumidor es la SPA servida desde la misma imagen. Documentado en el contrato y en CHANGELOG. | ✅ |
@@ -204,8 +204,8 @@ frontend/
 │       ├── auth/RegisterPage.tsx        # casilla no premarcada + enlace; 403/409
 │       └── legal/{PolicyPage.tsx, api.ts}  # nuevo
 └── tests/
-    ├── unit/register.test.tsx / policy.test.tsx
-    └── e2e/register.spec.ts
+    ├── unit/auth.test.tsx (ampliar) / policy.test.tsx
+    └── e2e/helpers.ts (registerUser) + specs que registran usuarios
 
 docs/adr/0006-infra-como-codigo-y-servicio-unico.md   # nuevo
 docs/adr/0004-cloud-gcp.md                            # estado: desplegado; Firebase/LB descartados

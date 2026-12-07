@@ -180,7 +180,7 @@ tasks) los confirma antes del primer `apply`.
   ejecución del job `finanzas-ops` (misma imagen, `--args`) o en local con la URL de Neon:
   - `export --email E [--out F]`: JSON (UTF-8, indentado) con usuario (email, zona, fecha de
     alta), autorización, cuentas, categorías propias, movimientos (incluye anulados) y
-    transferencias; montos como string decimal + moneda. Solo filtra por `user_id`.
+    transferencias; montos enteros en unidades menores + moneda (data-model.md › Exportación de datos). Solo filtra por `user_id`.
   - `delete --email E --confirm E`: borra en una transacción (cascada de `users`); imprime
     conteos. Pide escribir el email dos veces.
   - `reset-password --email E`: genera una contraseña temporal aleatoria (≥ 16 caracteres),
