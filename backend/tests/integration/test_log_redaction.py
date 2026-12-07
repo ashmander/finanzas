@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from finanzas.config import Settings
 from finanzas.infrastructure.repositories import SqlUserRepository
-from tests.helpers import API
+from tests.helpers import API, registration_body
 
 EMAIL = "secret-person@example.com"
 PASSWORD = "UltraSecretPassphrase42"
@@ -48,7 +48,7 @@ def logs(caplog: pytest.LogCaptureFixture) -> pytest.LogCaptureFixture:
 
 def run_flows(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     assert (
-        client.post(f"{API}/auth/register", json={"email": EMAIL, "password": PASSWORD}).status_code
+        client.post(f"{API}/auth/register", json=registration_body(EMAIL, PASSWORD)).status_code
         == 201
     )
     assert (
@@ -103,7 +103,7 @@ def run_flows(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
 
     # Unexpected DB error: bypass the duplicate check so the UNIQUE(email) constraint fails.
     monkeypatch.setattr(SqlUserRepository, "get_by_email", lambda _self, _email: None)
-    response = client.post(f"{API}/auth/register", json={"email": EMAIL, "password": PASSWORD})
+    response = client.post(f"{API}/auth/register", json=registration_body(EMAIL, PASSWORD))
     assert response.status_code == 500
     assert EMAIL not in response.text
 

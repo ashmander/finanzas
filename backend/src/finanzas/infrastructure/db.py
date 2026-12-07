@@ -12,6 +12,7 @@ from sqlalchemy.pool import StaticPool
 from finanzas.infrastructure.repositories import (
     SqlAccountRepository,
     SqlCategoryRepository,
+    SqlDataConsentRepository,
     SqlSessionRepository,
     SqlTransactionRepository,
     SqlTransferRepository,
@@ -67,6 +68,7 @@ class SqlAlchemyUnitOfWork:
         self.transactions = SqlTransactionRepository(self._session)
         self.transfers = SqlTransferRepository(self._session)
         self.voice_usage = SqlVoiceUsageRepository(self._session)
+        self.consents = SqlDataConsentRepository(self._session)
 
     def __enter__(self) -> Self:
         return self

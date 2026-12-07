@@ -2,6 +2,8 @@
 
 from fastapi.testclient import TestClient
 
+from finanzas.application.data_policy import CURRENT_POLICY_VERSION
+
 API = "/api/v1"
 DEFAULT_PASSWORD = "correct horse battery"
 
@@ -9,8 +11,8 @@ DEFAULT_PASSWORD = "correct horse battery"
 def registration_body(
     email: str = "ana@example.com", password: str = DEFAULT_PASSWORD
 ) -> dict[str, str]:
-    """Body of POST /auth/register (kept in one place: spec 004 adds the policy version)."""
-    return {"email": email, "password": password}
+    """Body of POST /auth/register, accepting the current data policy (spec 004 US4)."""
+    return {"email": email, "password": password, "accepted_policy_version": CURRENT_POLICY_VERSION}
 
 
 def register(

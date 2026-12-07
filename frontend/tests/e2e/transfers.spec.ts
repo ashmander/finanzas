@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { acceptDataPolicy } from './helpers.js'
+
 /** quickstart.md › escenarios 9 y 10 (US4). Requires the backend running. */
 
 const PASSWORD = 'correct horse battery'
@@ -18,6 +20,7 @@ test('transferir entre cuentas COP y rechazar monedas distintas', async ({ page 
   await page.goto('/register')
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Contraseña').fill(PASSWORD)
+  await acceptDataPolicy(page)
   await page.getByRole('button', { name: 'Crear cuenta' }).click()
   await expect(page.getByText(email)).toBeVisible()
 

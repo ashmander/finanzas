@@ -12,7 +12,7 @@ from finanzas.domain.accounts import Account, AccountStatus, LedgerTotals
 from finanzas.domain.categories import Category, CategoryKind
 from finanzas.domain.errors import AlreadyVoidedError
 from finanzas.domain.transactions import LedgerPosition, Transaction, TransactionKind, Transfer
-from finanzas.domain.users import Session, User
+from finanzas.domain.users import DataConsent, Session, User
 from finanzas.domain.voice import Interpretation, InterpretationContext, InterpretedKind
 from finanzas.infrastructure.seed import system_category_rows
 
@@ -63,6 +63,17 @@ class InMemoryUsers:
 
     def get_by_email(self, email: str) -> User | None:
         return next((u for u in self.items.values() if u.email == email), None)
+
+
+@dataclass
+class InMemoryConsents:
+    items: dict[UUID, DataConsent] = field(default_factory=dict)
+
+    def add(self, consent: DataConsent) -> None:
+        self.items[consent.user_id] = consent
+
+    def get(self, user_id: UUID) -> DataConsent | None:
+        return self.items.get(user_id)
 
 
 @dataclass
@@ -342,6 +353,7 @@ class FakeUnitOfWork:
         self.accounts = InMemoryAccounts(transactions=self.transactions)
         self.transfers = InMemoryTransfers(transactions=self.transactions)
         self.voice_usage = InMemoryVoiceUsage()
+        self.consents = InMemoryConsents()
         self.commits = 0
 
     def __enter__(self) -> FakeUnitOfWork:

@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { acceptDataPolicy } from './helpers.js'
+
 /** quickstart.md › escenarios 3–6 y 11 (US2). Requires the backend running. */
 
 const PASSWORD = 'correct horse battery'
@@ -8,6 +10,7 @@ async function registerAndCreateAccount(page: Page, email: string) {
   await page.goto('/register')
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Contraseña').fill(PASSWORD)
+  await acceptDataPolicy(page)
   await page.getByRole('button', { name: 'Crear cuenta' }).click()
   await expect(page.getByText(email)).toBeVisible()
 

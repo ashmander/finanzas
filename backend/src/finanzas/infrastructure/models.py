@@ -79,6 +79,18 @@ class UserModel(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
+# spec 004 data-model.md › DataConsent.user_id, DataConsent.policy_version,
+# DataConsent.accepted_at
+class DataConsentModel(Base):
+    __tablename__ = "data_consents"
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    policy_version: Mapped[str] = mapped_column(String(32))
+    accepted_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
 # data-model.md › Session.user_id, Session.token_hash, Session.csrf_token, Session.expires_at
 class SessionModel(Base):
     __tablename__ = "sessions"

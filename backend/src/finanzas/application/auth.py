@@ -7,14 +7,16 @@ from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
 
+from finanzas.application.data_policy import CURRENT_POLICY_VERSION
 from finanzas.domain.errors import (
     AuthenticationError,
     DuplicateEmailError,
+    PolicyVersionOutdatedError,
     RegistrationClosedError,
 )
 from finanzas.domain.ids import new_id
 from finanzas.domain.ports import Clock, PasswordHasher, TokenService, UnitOfWork
-from finanzas.domain.users import Session, User, normalize_email, validate_timezone
+from finanzas.domain.users import DataConsent, Session, User, normalize_email, validate_timezone
 
 # Verified when the email is unknown so both failure paths cost the same (no user enumeration).
 _TIMING_DECOY_PASSWORD = "timing-decoy-password"  # noqa: S105 - not a credential
@@ -47,11 +49,21 @@ class AuthService:
         self._ttl = session_ttl
         self._decoy_hash: str | None = None
 
-    def register(self, email: str, password: str, timezone: str | None = None) -> User:
+    def register(
+        self,
+        email: str,
+        password: str,
+        accepted_policy_version: str,
+        timezone: str | None = None,
+    ) -> User:
+        """Create the user and record the data-processing consent in one transaction
+        (spec 004 FR-015, FR-016)."""
         normalized = normalize_email(email)
         # Before looking for duplicates: the answer must not reveal whether the email exists.
         if self._is_invited is not None and not self._is_invited(normalized):
             raise RegistrationClosedError
+        if accepted_policy_version != CURRENT_POLICY_VERSION:
+            raise PolicyVersionOutdatedError
         tz = validate_timezone(timezone)
         with self._uow as uow:
             if uow.users.get_by_email(normalized) is not None:
@@ -64,6 +76,13 @@ class AuthService:
                 created_at=self._clock.now(),
             )
             uow.users.add(user)
+            uow.consents.add(
+                DataConsent(
+                    user_id=user.id,
+                    policy_version=accepted_policy_version,
+                    accepted_at=user.created_at,
+                )
+            )
             uow.commit()
         return user
 

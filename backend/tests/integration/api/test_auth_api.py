@@ -1,15 +1,13 @@
 from fastapi.testclient import TestClient
 
-from tests.helpers import API, DEFAULT_PASSWORD, assert_problem, login, register
+from tests.helpers import API, DEFAULT_PASSWORD, assert_problem, login, register, registration_body
 
 PROBLEM_JSON = "application/problem+json"
 
 
 class TestRegister:
     def test_creates_user_with_default_timezone(self, client: TestClient) -> None:
-        response = client.post(
-            f"{API}/auth/register", json={"email": "Ana@Example.com", "password": DEFAULT_PASSWORD}
-        )
+        response = client.post(f"{API}/auth/register", json=registration_body("Ana@Example.com"))
         assert response.status_code == 201
         body = response.json()
         assert body["email"] == "ana@example.com"
@@ -22,33 +20,27 @@ class TestRegister:
 
     def test_duplicate_email_is_conflict(self, client: TestClient) -> None:
         register(client)
-        response = client.post(
-            f"{API}/auth/register", json={"email": "ANA@example.com", "password": DEFAULT_PASSWORD}
-        )
+        response = client.post(f"{API}/auth/register", json=registration_body("ANA@example.com"))
         assert response.status_code == 409
         assert response.headers["content-type"].startswith(PROBLEM_JSON)
         assert_problem(response.json(), 409)
 
     def test_invalid_email_reports_field(self, client: TestClient) -> None:
-        response = client.post(
-            f"{API}/auth/register", json={"email": "not-an-email", "password": DEFAULT_PASSWORD}
-        )
+        response = client.post(f"{API}/auth/register", json=registration_body("not-an-email"))
         assert response.status_code == 422
         body = response.json()
         assert_problem(body, 422)
         assert any(e["field"] == "email" for e in body["errors"])
 
     def test_short_password_reports_field(self, client: TestClient) -> None:
-        response = client.post(
-            f"{API}/auth/register", json={"email": "ana@example.com", "password": "short"}
-        )
+        response = client.post(f"{API}/auth/register", json=registration_body(password="short"))
         assert response.status_code == 422
         assert any(e["field"] == "password" for e in response.json()["errors"])
 
     def test_invalid_timezone_is_rejected(self, client: TestClient) -> None:
         response = client.post(
             f"{API}/auth/register",
-            json={"email": "ana@example.com", "password": DEFAULT_PASSWORD, "timezone": "Mars/X"},
+            json=registration_body() | {"timezone": "Mars/X"},
         )
         assert response.status_code == 422
         assert_problem(response.json(), 422)

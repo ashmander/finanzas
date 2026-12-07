@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { acceptDataPolicy } from './helpers.js'
+
 /**
  * spec 003 US1 (quickstart.md › Escenarios 1 y 4): every error shown to the user carries the
  * operation reference, also when the request never reached the server. Requires the backend.
@@ -12,6 +14,7 @@ async function registerWithTwoAccounts(page: Page, email: string) {
   await page.goto('/register')
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Contraseña').fill(PASSWORD)
+  await acceptDataPolicy(page)
   await page.getByRole('button', { name: 'Crear cuenta' }).click()
   await expect(page.getByText(email)).toBeVisible()
   await page.getByRole('link', { name: 'Cuentas' }).click()

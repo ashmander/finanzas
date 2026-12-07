@@ -97,3 +97,17 @@ export const USER = {
   timezone: 'America/Bogota',
 }
 export const SESSION = { user: USER, csrf_token: 'csrf-123' }
+
+export const POLICY = {
+  version: '1.0',
+  effective_date: '2026-12-07',
+  controller: { name: 'Responsable de prueba', contact: 'privacidad@example.com' },
+  processors: [
+    { name: 'Google Cloud', purpose: 'Alojamiento', country: 'Estados Unidos' },
+    { name: 'OpenAI', purpose: 'Notas de voz', country: 'Estados Unidos' },
+  ],
+  sections: [
+    { id: 'responsable', title: 'Responsable del tratamiento', paragraphs: ['Quién responde.'] },
+    { id: 'derechos', title: 'Tus derechos', paragraphs: ['Consultas en 10 días hábiles.'] },
+  ],
+}

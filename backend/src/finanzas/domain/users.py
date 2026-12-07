@@ -31,6 +31,16 @@ def validate_timezone(timezone: str | None) -> str:
 
 
 @dataclass(frozen=True, slots=True)
+class DataConsent:
+    """Data-processing authorization given at registration (Ley 1581; spec 004
+    data-model.md › DataConsent.user_id, DataConsent.policy_version, DataConsent.accepted_at)."""
+
+    user_id: UUID
+    policy_version: str
+    accepted_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
 class User:
     id: UUID
     email: str

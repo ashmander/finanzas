@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { acceptDataPolicy } from './helpers.js'
+
 /**
  * spec 002 US1 and quickstart.md edge cases: grabar → borrador → confirmar. The voice providers are not called: the
  * /voice-drafts response is intercepted (FR-020, cost $0); the confirmation hits the real
@@ -20,6 +22,7 @@ async function registerWithAccount(page: Page, email: string): Promise<string> {
   await page.goto('/register')
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Contraseña').fill(PASSWORD)
+  await acceptDataPolicy(page)
   await page.getByRole('button', { name: 'Crear cuenta' }).click()
   await expect(page.getByText(email)).toBeVisible()
 

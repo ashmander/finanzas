@@ -11,8 +11,9 @@ from fastapi.testclient import TestClient
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from sqlalchemy import func, select
 
+from finanzas.application.data_policy import CURRENT_POLICY_VERSION
 from finanzas.config import Settings
-from finanzas.infrastructure.models import UserModel
+from finanzas.infrastructure.models import DataConsentModel, UserModel
 from finanzas.main import create_app
 from tests.conftest import create_schema
 from tests.fakes import FakeClock
@@ -101,3 +102,53 @@ class TestInvitation:
         for span in span_exporter.get_finished_spans():
             assert OUTSIDER not in str(dict(span.attributes or {}))
             assert DEFAULT_PASSWORD not in str(dict(span.attributes or {}))
+
+
+class TestConsent:
+    """spec 004 US4, data-model.md › DataConsent."""
+
+    def test_missing_version_is_422(self, client: TestClient, app: FastAPI) -> None:
+        response = client.post(
+            f"{API}/auth/register", json={"email": INVITED, "password": DEFAULT_PASSWORD}
+        )
+
+        assert response.status_code == 422
+        assert _user_count(app) == 0
+
+    def test_outdated_version_is_409_and_creates_nothing(
+        self, client: TestClient, app: FastAPI
+    ) -> None:
+        body = registration_body(INVITED) | {"accepted_policy_version": "0.0-old"}
+
+        response = client.post(f"{API}/auth/register", json=body)
+
+        assert response.status_code == 409
+        assert response.json()["type"] == "/problems/policy_version_outdated"
+        assert _user_count(app) == 0
+
+    def test_current_version_stores_consent(
+        self, client: TestClient, app: FastAPI, clock: FakeClock
+    ) -> None:
+        response = client.post(f"{API}/auth/register", json=registration_body(INVITED))
+
+        assert response.status_code == 201
+        with app.state.engine.connect() as conn:
+            row = conn.execute(select(DataConsentModel)).one()
+        assert str(row.user_id).replace("-", "") == response.json()["id"].replace("-", "")
+        assert row.policy_version == CURRENT_POLICY_VERSION
+        assert row.accepted_at.replace(tzinfo=None) == clock.now().replace(tzinfo=None)
+
+    def test_consent_and_user_are_one_transaction(
+        self, client: TestClient, app: FastAPI, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from finanzas.infrastructure import repositories
+
+        def boom(self: object, consent: object) -> None:
+            raise RuntimeError("consent insert failed")
+
+        monkeypatch.setattr(repositories.SqlDataConsentRepository, "add", boom)
+
+        response = client.post(f"{API}/auth/register", json=registration_body(INVITED))
+
+        assert response.status_code == 500
+        assert _user_count(app) == 0

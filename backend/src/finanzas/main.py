@@ -17,6 +17,7 @@ from finanzas.api.routes import (
     categories,
     currencies,
     health,
+    legal,
     summary,
     transactions,
     transfers,
@@ -168,6 +169,7 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
 
     for router in (
         health.router,
+        legal.router,
         auth.router,
         currencies.router,
         accounts.router,

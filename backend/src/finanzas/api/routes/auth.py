@@ -19,10 +19,12 @@ _problem = {"model": Problem, "content": {"application/problem+json": {}}}
     "/auth/register",
     status_code=status.HTTP_201_CREATED,
     summary="Registrar usuario",
-    responses={409: _problem, 422: _problem},
+    responses={403: _problem, 409: _problem, 422: _problem},
 )
 def register(body: Registration, auth: AuthServiceDep) -> UserOut:
-    user = auth.register(body.email, body.password, timezone=body.timezone)
+    user = auth.register(
+        body.email, body.password, body.accepted_policy_version, timezone=body.timezone
+    )
     return UserOut.from_user(user)
 
 

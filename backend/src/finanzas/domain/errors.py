@@ -168,6 +168,13 @@ class DuplicateEmailError(ConflictError):
     title = "Email already registered"
 
 
+class PolicyVersionOutdatedError(ConflictError):
+    """The accepted data-policy version is not the current one (spec 004 FR-016)."""
+
+    code = "policy_version_outdated"
+    title = "The data policy changed, review and accept the current version"
+
+
 class DuplicateAccountNameError(ConflictError):
     code = "duplicate_account_name"
     title = "An active account with this name already exists"
