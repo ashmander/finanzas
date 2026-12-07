@@ -206,6 +206,9 @@ def record_voice_outcome(
     """Telemetry only: no value is received, nothing is persisted, the quota is unchanged.
 
     Only the user the note was signed for may report it: another user's note is not found."""
+    # Before verifying: forged or foreign ids count against the limit too.
+    limiter: FixedWindowRateLimiter = request.app.state.voice_outcome_limiter
+    limiter.hit(str(user.id))
     plain_id = verify_note_id(note_id, str(user.id), request.app.state.note_id_key)
     if plain_id is None:
         raise NotFoundError("Voice note not found")
@@ -214,8 +217,6 @@ def record_voice_outcome(
         raise RequestValidationError(
             [{"loc": ("path", "note_id"), "msg": "Invalid note id", "type": "value_error"}]
         )
-    limiter: FixedWindowRateLimiter = request.app.state.voice_outcome_limiter
-    limiter.hit(str(user.id))
 
     corrected = set(body.corrected_fields)
     with span(

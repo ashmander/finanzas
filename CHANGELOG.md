@@ -13,7 +13,9 @@ trazabilidad y calidad del registro ([spec 003](specs/003-traceability-voice-qua
 
 - Solo el usuario de una nota de voz puede registrar si la confirmó o descartó: el `note_id`
   que recibe el navegador va firmado para su usuario y uno ajeno o alterado responde 404. En
-  producción hay que definir `FINANZAS_VOICE_NOTE_SECRET` (la app no arranca sin ella).
+  producción hay que definir `FINANZAS_VOICE_NOTE_SECRET`, de 32 caracteres o más (la app no
+  arranca sin ella). Un borrador abierto durante el despliegue de este cambio, o durante un
+  cambio de clave, pierde el registro de su resultado (422 o 404); no afecta los movimientos.
 
 ### Added (003)
 

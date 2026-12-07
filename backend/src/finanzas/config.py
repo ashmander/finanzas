@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     ai_timeout_seconds: float = 10.0
     otel_endpoint: str | None = None
     # Signs the note id the browser gets (only its user may report its outcome). Required in
-    # production: without it each process uses a random key, so instances would not agree.
+    # production (>= 32 characters); elsewhere a fixed development key is used if missing.
     voice_note_secret: SecretStr | None = None
 
     @property

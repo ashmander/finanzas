@@ -162,10 +162,37 @@ def test_a_tampered_note_id_is_not_found(app: FastAPI, client: TestClient) -> No
     assert response.status_code == 404
 
 
-def test_production_requires_a_note_secret() -> None:
-    settings = Settings(env="production", database_url="sqlite://", cookie_secure=True)
+@pytest.mark.parametrize("secret", [None, "", "   ", "too-short"])
+def test_production_requires_a_real_note_secret(secret: str | None) -> None:
+    settings = Settings(
+        env="production",
+        database_url="sqlite://",
+        cookie_secure=True,
+        voice_note_secret=None if secret is None else SecretStr(secret),
+    )
     with pytest.raises(RuntimeError, match="FINANZAS_VOICE_NOTE_SECRET"):
         create_app(settings)
+
+
+def test_without_a_secret_development_keeps_one_key_across_restarts() -> None:
+    """A reload must not invalidate the note ids of drafts still open in the browser."""
+    keys = []
+    for _ in range(2):
+        application = create_app(Settings(env="development", database_url="sqlite://"))
+        keys.append(application.state.note_id_key)
+        application.state.engine.dispose()
+    assert keys[0] == keys[1]
+
+
+def test_forged_note_ids_count_against_the_rate_limit(client: TestClient) -> None:
+    register_and_login(client)
+    body = {"outcome": "confirmed", "corrected_fields": []}
+    statuses = [
+        client.post(f"{API}/voice-drafts/{UNSIGNED}/outcome", json=body).status_code
+        for _ in range(31)
+    ]
+    assert statuses[:30] == [404] * 30
+    assert statuses[30] == 429
 
 
 def test_the_configured_secret_signs_note_ids() -> None:
