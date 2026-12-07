@@ -69,7 +69,19 @@ Nombre: `"{METHOD} {route}"` · Kind: `SERVER` · Estado: `ERROR` si `outcome !=
 | `error.type` | clase de excepción (5xx) |
 | `error.where` | `error_where` |
 
-Hijos: spans de SQLAlchemy (sentencia parametrizada, sin valores) y spans de voz.
+Hijos: spans de base de datos y spans de voz.
+
+### Span de base de datos (uno por consulta, listener propio, research.md › R3)
+
+Nombre: operación SQL (`SELECT`, `INSERT`…) · Kind: `CLIENT` · Estado: `ERROR` sin descripción si
+falla.
+
+| Atributo | Valor |
+|---|---|
+| `db.system` | `sqlite` · `postgresql` |
+| `db.operation` | primera palabra de la sentencia |
+| `db.statement` | sentencia **parametrizada** (`?` / `%(name)s`), nunca los parámetros |
+| `error.type` | clase de la excepción, si falla |
 
 ## 4. Spans de nota de voz
 

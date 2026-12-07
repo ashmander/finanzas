@@ -22,7 +22,11 @@ from finanzas.domain.voice import (
     InterpretationContext,
     InterpretedKind,
 )
-from finanzas.infrastructure.tracing import voice_span
+from finanzas.infrastructure.tracing import span
+
+# Bump when SYSTEM_PROMPT / response_schema change (test_prompt_versions.py guards it).
+PROMPT_VERSION = "2026-12-04.1"
+SCHEMA_VERSION = "2026-12-04.1"
 
 SYSTEM_PROMPT = """\
 Eres un extractor de datos para una app de finanzas personales en Colombia.
@@ -107,7 +111,16 @@ class OpenAICompatibleInterpreter:
         self._provider = provider
 
     def interpret(self, transcript: str, context: InterpretationContext) -> Interpretation:
-        with voice_span("voice.interpret", provider=self._provider, model=self._model) as span:
+        with span(
+            "voice.interpret",
+            {
+                "openinference.span.kind": "LLM",
+                "llm.provider": self._provider,
+                "llm.model_name": self._model,
+                "prompt.version": PROMPT_VERSION,
+                "schema.version": SCHEMA_VERSION,
+            },
+        ) as current:
             started = time.perf_counter()
             try:
                 response = self._client.chat.completions.create(
@@ -126,21 +139,30 @@ class OpenAICompatibleInterpreter:
                     },
                 )
             except openai.OpenAIError as exc:
-                span.set(outcome="error", error_code=type(exc).__name__)
+                current.set({"provider.result": "error", "error.code": type(exc).__name__})
                 raise VoiceProviderError from None
-            span.set(latency_ms=round((time.perf_counter() - started) * 1000))
+            current.set(
+                {
+                    "latency_ms": round((time.perf_counter() - started) * 1000),
+                    # The snapshot that actually answered (research.md R6).
+                    "llm.model_name": getattr(response, "model", None) or self._model,
+                }
+            )
             if response.usage is not None:
-                span.set(
-                    input_tokens=response.usage.prompt_tokens,
-                    output_tokens=response.usage.completion_tokens,
+                current.set(
+                    {
+                        "llm.token_count.prompt": response.usage.prompt_tokens,
+                        "llm.token_count.completion": response.usage.completion_tokens,
+                        "llm.token_count.total": response.usage.total_tokens,
+                    }
                 )
             content = response.choices[0].message.content if response.choices else None
             try:
                 result = _parse(content, context)
             except ValueError:
-                span.set(outcome="error", error_code="invalid_output")
+                current.set({"provider.result": "error", "error.code": "invalid_output"})
                 raise VoiceProviderError from None
-            span.set(outcome="ok", kind=result.kind.value)
+            current.set({"provider.result": "ok", "kind": result.kind.value})
             return result
 
 

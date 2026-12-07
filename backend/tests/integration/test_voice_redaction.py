@@ -101,5 +101,5 @@ def test_voice_note_leaks_nothing_to_logs_or_spans(
         rendered = repr(attrs) + span.name
         for secret in SECRETS:
             assert secret not in rendered, (span.name, secret)
-    outcomes = {dict(s.attributes or {}).get("outcome") for s in finished}
+    outcomes = {dict(s.attributes or {}).get("voice.result") for s in finished}
     assert {"draft", "error"} <= outcomes

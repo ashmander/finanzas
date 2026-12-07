@@ -614,6 +614,8 @@ export interface components {
             instance?: string | null;
             /** Errors */
             errors?: components["schemas"]["ProblemError"][] | null;
+            /** Reference */
+            reference?: string | null;
         };
         /** ProblemError */
         ProblemError: {

@@ -31,7 +31,6 @@ migración del modelo de STT y retención de 90 días. Detalle en [research.md](
 
 **Primary Dependencies**: las de 001/002 y además:
 
-- `opentelemetry-instrumentation-sqlalchemy` (runtime): pasos de DB.
 - `arize-phoenix-client` (solo dev): script de deriva.
 - Frontend: sin dependencias nuevas (Web Audio, `crypto`).
 
@@ -85,7 +84,7 @@ código (SC-001).
 | V. Seguridad y privacidad | Lista blanca única para spans y `SENSITIVE_KEYS` en logs; ruta como plantilla (sin query); UA reducido a familia; mensaje de excepción eliminado; `user.id` seudónimo; retención de 90 días; `outcome` con auth + CSRF y enum cerrado. | ✅ |
 | VI. Tipado / calidad | `mypy --strict` (la instrumentación OTel está tipada), ruff, TS strict. | ✅ |
 | VII. Observabilidad | Es el objeto de la feature: correlación por request extendida a cliente, log y traza; errores inesperados con contexto sin filtrar detalles; sin `except: pass` (el cliente de `outcome` registra en consola y sigue). | ✅ |
-| VIII. Simplicidad | Sin tablas, sin panel propio, sin auto-instrumentación de FastAPI/OpenAI; 1 dependencia runtime y 1 dev, justificadas en research; deriva con un script, no un servicio. | ✅ |
+| VIII. Simplicidad | Sin tablas, sin panel propio, sin auto-instrumentación de FastAPI/OpenAI; 0 dependencias runtime nuevas (listener SQL propio, R3) y 1 dev, justificada en research; deriva con un script, no un servicio. | ✅ |
 
 **Resultado pre-research**: PASS. **Re-check post-diseño**: PASS.
 
@@ -117,7 +116,7 @@ specs/003-traceability-voice-quality/
 ```text
 docker-compose.yml                       # Phoenix con versión fija + retención 90 d; logging del backend
 backend/
-├── pyproject.toml                       # + opentelemetry-instrumentation-sqlalchemy; dev: arize-phoenix-client
+├── pyproject.toml                       # dev: arize-phoenix-client
 ├── .env.example                         # + FINANZAS_STT_MODEL nuevo default (R12)
 ├── evals/voice/
 │   ├── cases.yaml                       # + casos de transferencia a terceros y nombres parecidos

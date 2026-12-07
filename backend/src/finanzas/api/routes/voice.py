@@ -17,7 +17,7 @@ from finanzas.api.schemas import Problem, VoiceDraftOut, VoiceDraftResultOut, Vo
 from finanzas.application.voice import VoiceDraftService, VoiceLimits, VoiceQuota
 from finanzas.domain.errors import DomainError
 from finanzas.domain.ports import EntryInterpreter, SpeechToText
-from finanzas.infrastructure.tracing import voice_span
+from finanzas.infrastructure.tracing import span
 
 router = APIRouter(tags=["voice"])
 
@@ -78,13 +78,13 @@ def create_voice_draft(
 
     # Read at most one byte over the limit: enough to reject without holding more.
     data = audio.file.read(settings.voice_max_bytes + 1)
-    with voice_span("voice.draft", audio_bytes=len(data), audio_ms=duration_ms) as span:
+    with span("voice.draft", {"audio.bytes": len(data)}) as current:
         try:
             result = voice.create_draft(
                 user, audio=data, mime_type=audio.content_type or "", duration_ms=duration_ms
             )
         except DomainError as exc:
-            span.set(outcome="error", error_code=exc.code)
+            current.set({"voice.result": "error", "error.code": exc.code})
             raise
         draft = result.draft
         if draft.kind is None:
@@ -93,11 +93,12 @@ def create_voice_draft(
             outcome = "draft"
         else:
             outcome = "clarification"
-        span.set(
-            outcome=outcome,
-            kind=draft.kind.value if draft.kind else None,
-            missing_count=len(draft.missing_fields),
-            notice_count=len(draft.notices),
+        current.set(
+            {
+                "voice.result": outcome,
+                "draft.kind": draft.kind.value if draft.kind else None,
+                "draft.notice_count": len(draft.notices),
+            }
         )
 
     return VoiceDraftResultOut(

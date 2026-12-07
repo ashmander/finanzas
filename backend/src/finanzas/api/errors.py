@@ -22,7 +22,7 @@ from finanzas.domain.errors import (
     VoiceProviderError,
     VoiceQuotaExceededError,
 )
-from finanzas.infrastructure.logging import get_logger
+from finanzas.infrastructure.logging import REQUEST_ID_HEADER, get_logger
 
 PROBLEM_JSON = "application/problem+json"
 
@@ -57,6 +57,12 @@ def problem_response(
         body["detail"] = detail
     if errors:
         body["errors"] = errors
+    # The operation reference the user can report (spec 003 FR-002). Set here, not only in
+    # the logging middleware, because a 500 is answered outside that middleware.
+    ref: str | None = getattr(request.state, "ref", None)
+    if ref:
+        body["reference"] = ref
+        headers = (headers or {}) | {REQUEST_ID_HEADER: ref}
     return JSONResponse(body, status_code=status, media_type=PROBLEM_JSON, headers=headers)
 
 

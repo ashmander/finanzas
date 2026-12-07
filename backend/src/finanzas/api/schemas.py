@@ -54,6 +54,7 @@ class Problem(ApiModel):
     detail: str | None = None
     instance: str | None = None
     errors: list[ProblemError] | None = None
+    reference: str | None = None
 
 
 class MoneyOut(ApiModel):

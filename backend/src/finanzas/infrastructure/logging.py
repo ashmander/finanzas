@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 import time
-import uuid
 from collections.abc import Awaitable, Callable, MutableMapping
 from typing import Any
 
@@ -15,6 +15,21 @@ from starlette.responses import Response
 
 REQUEST_ID_HEADER = "X-Request-ID"
 _VALID_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+# Crockford base32: no I, L, O, U, so a reference read aloud is never ambiguous.
+_CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+
+def new_request_ref(rand: Callable[[int], bytes] = os.urandom) -> str:
+    """Short operation reference shown to users, e.g. 7K3F-9QXA (spec 003 R1): 40 random bits."""
+    value = int.from_bytes(rand(5), "big")
+    chars = "".join(_CROCKFORD[(value >> shift) & 31] for shift in range(35, -1, -5))
+    return f"{chars[:4]}-{chars[4:]}"
+
+
+def resolve_request_ref(incoming: str, rand: Callable[[int], bytes] = os.urandom) -> str:
+    """Keep the client's reference (the browser generates it) or create one."""
+    return incoming if _VALID_REQUEST_ID.fullmatch(incoming) else new_request_ref(rand)
+
 
 # Keys whose values must never reach the logs (personal or financial data, secrets).
 SENSITIVE_KEYS = frozenset(
@@ -75,12 +90,12 @@ def get_logger(name: str = "finanzas") -> structlog.stdlib.BoundLogger:
 async def request_context_middleware(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
-    """Assign a request id, bind it to the log context and log one line per request."""
-    incoming = request.headers.get(REQUEST_ID_HEADER, "")
-    request_id = incoming if _VALID_REQUEST_ID.fullmatch(incoming) else uuid.uuid4().hex
-    request.state.request_id = request_id
+    """Assign the operation reference, bind it to the log context and log one line per request."""
+    ref = resolve_request_ref(request.headers.get(REQUEST_ID_HEADER, ""))
+    # request.state survives outside this middleware (the 500 handler runs further out).
+    request.state.ref = ref
     structlog.contextvars.clear_contextvars()
-    structlog.contextvars.bind_contextvars(request_id=request_id)
+    structlog.contextvars.bind_contextvars(ref=ref)
 
     start = time.perf_counter()
     response = await call_next(request)
@@ -91,5 +106,5 @@ async def request_context_middleware(
         status=response.status_code,
         duration_ms=round((time.perf_counter() - start) * 1000, 1),
     )
-    response.headers[REQUEST_ID_HEADER] = request_id
+    response.headers[REQUEST_ID_HEADER] = ref
     return response

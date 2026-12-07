@@ -61,9 +61,17 @@ herramienta. Usar la plantilla de ruta evita que ids o filtros de la query llegu
    `"{METHOD} {route}"`), con los atributos de R2 y `user.id` (convención OpenInference, que
    Phoenix muestra por usuario). Pasa por la misma lista blanca que los spans de voz. El
    estado es `ERROR` en 5xx y en errores de negocio, para que se filtren fácilmente.
-2. **Pasos de base de datos** con `opentelemetry-instrumentation-sqlalchemy`: un span por
-   consulta con la sentencia **parametrizada** (los valores van como parámetros ligados y la
-   instrumentación no los captura). Se desactiva el comentario SQL (`enable_commenter=False`).
+2. **Pasos de base de datos** con un listener propio de eventos de SQLAlchemy
+   (`before/after_cursor_execute`, `handle_error`, ~40 líneas en `tracing.py`): un span por
+   consulta con `db.system`, `db.operation` y la sentencia **parametrizada** (los valores
+   van como parámetros ligados y no se leen). En error: estado ERROR **sin descripción** y
+   `error.type` = clase de la excepción.
+   *Cambio durante la implementación (2026-12-06)*: se descartó
+   `opentelemetry-instrumentation-sqlalchemy`, porque su `_handle_error` copia
+   `str(original_exception)` en el estado del span (un `IntegrityError` incluye los
+   parámetros, es decir, montos) y porque `instrument()` es un singleton que solo instrumenta
+   el primer engine. Además, el listener lee el proveedor activo en cada consulta, así que
+   funciona igual con Phoenix y con el exportador de los tests.
 3. **Pasos de proveedor**: los spans de voz existentes, que ahora quedan como hijos del span
    raíz.
 4. **Dónde falló**: en el span raíz, `error.type` (clase de excepción) y `error.where`
@@ -266,7 +274,6 @@ sin tocar cada formulario.
 
 | Dependencia | Grupo | Por qué |
 |---|---|---|
-| `opentelemetry-instrumentation-sqlalchemy` | runtime | Pasos de lectura/escritura sin tocar los casos de uso (R3). |
 | `arize-phoenix-client` | dev | Script de deriva y anotaciones (R8); no corre en la app ni en CI. |
 
 Frontend: ninguna (Web Audio y `crypto` son nativos).

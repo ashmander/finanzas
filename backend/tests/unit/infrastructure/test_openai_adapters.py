@@ -128,10 +128,21 @@ def test_a_real_note_mentioning_transfers_is_kept() -> None:
     ("usage", "expected"),
     [
         (
-            {"type": "tokens", "input_tokens": 61, "output_tokens": 14, "total_tokens": 75},
-            {"input_tokens": 61, "output_tokens": 14},
+            {
+                "type": "tokens",
+                "input_tokens": 61,
+                "output_tokens": 14,
+                "total_tokens": 75,
+                "input_token_details": {"audio_tokens": 50, "text_tokens": 11},
+            },
+            {
+                "llm.token_count.prompt": 61,
+                "llm.token_count.completion": 14,
+                "llm.token_count.total": 75,
+                "llm.token_count.prompt_details.audio": 50,
+            },
         ),
-        ({"type": "duration", "seconds": 4.2}, {"audio_ms": 4200}),
+        ({"type": "duration", "seconds": 4.2}, {"audio.provider_ms": 4200}),
     ],
 )
 def test_transcription_records_billed_usage_in_the_span(

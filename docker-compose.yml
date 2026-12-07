@@ -19,7 +19,7 @@ services:
       retries: 20
 
   phoenix:
-    image: arizephoenix/phoenix:latest
+    image: arizephoenix/phoenix:version-22.1.0
     ports:
       - "6006:6006" # UI + OTLP/HTTP en /v1/traces
     volumes:
@@ -28,6 +28,8 @@ services:
       PHOENIX_WORKING_DIR: /mnt/data
       # Solo local: sin login para la UI ni para recibir trazas.
       PHOENIX_ENABLE_AUTH: "false"
+      # Trazas: 90 días (spec 003 FR-010). Phoenix limpia una vez por semana.
+      PHOENIX_DEFAULT_RETENTION_POLICY_DAYS: "90"
 
   backend:
     build: ./backend
@@ -41,6 +43,12 @@ services:
       FINANZAS_CORS_ORIGINS: '["http://localhost:5173"]'
       FINANZAS_COOKIE_SECURE: "false"
       FINANZAS_OTEL_ENDPOINT: http://phoenix:6006/v1/traces
+    # Logs: Docker no rota por días; 10 × 20 MB alcanza para más o menos 90 días de uso personal (003 R9).
+    logging:
+      driver: local
+      options:
+        max-size: 20m
+        max-file: "10"
     ports:
       - "8000:8000"
     depends_on:
