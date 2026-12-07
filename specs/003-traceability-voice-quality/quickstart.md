@@ -30,7 +30,7 @@ cd frontend && pnpm test && pnpm e2e   # referencia en errores, grabador
    **Esperado**: una línea `request` con `operation=create_transfer`,
    `outcome=business_error`, `error_code=account_archived`, `user_id`, `status=422` y
    `duration_ms`, sin montos ni nombres de cuenta.
-4. Phoenix › proyecto `default` › Spans, filtro `attributes["request.ref"] == "XXXX-XXXX"`.
+4. Phoenix › proyecto `default` › Spans, filtro `attributes['request']['ref'] == 'XXXX-XXXX'`.
    **Esperado**: un span `POST /api/v1/transfers` en estado ERROR con `error.code` y sus hijos
    de base de datos (sentencias con `?`/`%(…)s`, sin valores).
 
@@ -45,7 +45,7 @@ cd frontend && pnpm test && pnpm e2e   # referencia en errores, grabador
      | jq -c 'select(.event=="request" and .user_id=="<id>") | {timestamp,operation,outcome,error_code,ref}'
    ```
 
-   y en Phoenix `attributes["user.id"] == "<id>"`.
+   y en Phoenix `attributes['user']['id'] == '<id>'`.
    **Esperado**: todas las operaciones de esa hora, exitosas y fallidas.
 
 ## Escenario 3 — Error inesperado (US1 escenario 4)
@@ -120,3 +120,21 @@ La cuota mostrada solo baja en la última fila.
 Tras cambiar `FINANZAS_STT_MODEL`, repetir la evaluación con notas reales y comparar con
 `evals/voice/results/2026-12-06-2.md`. Phoenix muestra el nuevo `llm.model_name` en
 `voice.transcribe`.
+
+## Resultados de validación
+
+### SC-009 — sobrecarga del tracing (T052, 2026-12-06)
+
+Backend en Docker contra la misma base. "on" exporta a Phoenix (`FINANZAS_OTEL_ENDPOINT`);
+"off" es el mismo contenedor sin endpoint (spans no-op). 600 requests por medición tras 20 de
+calentamiento, 3 rondas alternadas, latencia vista por el cliente (ms):
+
+| Operación | off (media) | on (media) | Diferencia |
+|---|---|---|---|
+| `GET /accounts` | 3,60 | 4,04 | +0,44 ms (+12 %) |
+| `POST /transactions` | 4,15 | 4,57 | +0,42 ms (+10 %) |
+
+**SC-009 (≤ 5 %) no se cumple en términos relativos.** En absoluto son ~0,4 ms por operación,
+imperceptibles para el usuario (la intención del criterio: "no hace perceptiblemente más lenta
+la app"). Decisión pendiente: redefinir SC-009 en absoluto (p. ej. ≤ 2 ms por operación) u
+optimizar (p. ej. sin spans de SQL en operaciones de lectura).

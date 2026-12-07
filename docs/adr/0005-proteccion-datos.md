@@ -41,6 +41,14 @@ usuario sea el dueño; todo lo demás aplica desde el primer despliegue.
       logs y trazas sin datos financieros ni transcripciones, backups probados.
       *Hecho en 002*: redacción de logs y trazas (con tests), backups probados. *Pendiente*:
       HTTPS y cifrado en reposo, al desplegar (ADR 0004).
+      *Hecho en 003*: telemetría de **todas** las operaciones con lista blanca de campos
+      (specs/003-traceability-voice-quality/data-model.md): solo identificador interno del
+      usuario (seudónimo), operación, ruta como plantilla, resultado, códigos y versiones; nunca
+      montos, saldos, descripciones, nombres de cuenta o categoría, emails, credenciales,
+      transcripciones, User-Agent completo ni mensajes de excepciones (las trazas de pila van
+      sin líneas de código). Test con datos centinela sobre todas las operaciones. Retención:
+      trazas 90 días en Phoenix; logs rotados por tamaño en local (≈ 90 días), 90 días exactos
+      al desplegar.
 - [x] **Minimización**: al LLM solo se envía lo necesario (transcripción, cuentas, categorías,
       fecha); nada de emails ni otros datos de la cuenta.
 - [ ] **Incidentes**: procedimiento para reportar a la SIC y a los titulares.

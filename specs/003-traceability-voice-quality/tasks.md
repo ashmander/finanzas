@@ -258,7 +258,7 @@ salvo con Enviar.
 
 **Independent Test**: quickstart.md › Escenario 10.
 
-- [ ] T048 [US6] Verificar en la página de deprecaciones del proveedor la fecha de retiro de `gpt-4o-mini-transcribe` y el sucesor recomendado (con snapshot fechado); registrarlo en specs/002-voice-entries/research.md › R3 y actualizar la memoria del proyecto
+- [X] T048 [US6] Verificar en la página de deprecaciones del proveedor la fecha de retiro de `gpt-4o-mini-transcribe` y el sucesor recomendado (con snapshot fechado); registrarlo en specs/002-voice-entries/research.md › R3 y actualizar la memoria del proyecto
 - [ ] T049 [US6] Evaluar el sucesor con las notas reales de la 002 (mismo procedimiento que backend/evals/voice/results/2026-12-06-2.md): calidad no peor y costo < USD 0,003 por nota; guardar backend/evals/voice/results/<fecha>-stt.md
 - [ ] T050 [US6] Si pasa, cambiar el default de `stt_model` en backend/src/finanzas/config.py y backend/.env.example, ajustar backend/src/finanzas/infrastructure/ai/openai_stt.py si la API difiere (con su test en backend/tests/unit/infrastructure/test_openai_adapters.py) y subir `STT_PROMPT_VERSION` si cambia el prompt
 
@@ -268,11 +268,11 @@ salvo con Enviar.
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T051 [P] Agregar a frontend/tests/e2e/a11y.spec.ts el estado de error con código y los estados `limit-reached`/`no-voice` del grabador (axe)
-- [ ] T052 [P] Medir SC-009: duración media de 200 requests (`GET /accounts`, `POST /transactions`) con y sin tracing contra Phoenix local; sobrecarga ≤ 5 %. Anotarlo en una sección nueva "Resultados de validación" al final de specs/003-traceability-voice-quality/quickstart.md
-- [ ] T053 [P] Actualizar README.md (sección "Depurar un reporte": código, `jq`, filtros de Phoenix y precios de modelos en Phoenix) y CHANGELOG.md (código de referencia en errores, grabador mejorado, reglas de interpretación)
-- [ ] T054 [P] Actualizar docs/adr/0005-proteccion-datos.md: telemetría de todas las operaciones, `user.id` seudónimo, retención de 90 días y lo que nunca se registra (data-model.md › Reglas generales)
-- [ ] T055 Correr los quality gates completos (ruff, mypy, pytest con cobertura ≥ 90 % dominio y ≥ 80 % global, pip-audit, lint/typecheck/vitest/build/pnpm audit, Playwright) y validar a mano quickstart.md › Escenarios 1–9
+- [X] T051 [P] Agregar a frontend/tests/e2e/a11y.spec.ts el estado de error con código y los estados `limit-reached`/`no-voice` del grabador (axe)
+- [X] T052 [P] Medir SC-009: duración media de 200 requests (`GET /accounts`, `POST /transactions`) con y sin tracing contra Phoenix local; sobrecarga ≤ 5 %. Anotarlo en una sección nueva "Resultados de validación" al final de specs/003-traceability-voice-quality/quickstart.md
+- [X] T053 [P] Actualizar README.md (sección "Depurar un reporte": código, `jq`, filtros de Phoenix y precios de modelos en Phoenix) y CHANGELOG.md (código de referencia en errores, grabador mejorado, reglas de interpretación)
+- [X] T054 [P] Actualizar docs/adr/0005-proteccion-datos.md: telemetría de todas las operaciones, `user.id` seudónimo, retención de 90 días y lo que nunca se registra (data-model.md › Reglas generales)
+- [ ] T055 *(gates OK 2026-12-06: backend 484 tests, cobertura 96 % global / 99 % dominio, pip-audit y pnpm audit limpios, vitest 136, build, Playwright 36; quickstart 1, 2, 4, 6, 8 y 9 validados a mano, 3 por tests. Pendiente: escenarios 5 y 7, que requieren el proveedor real)* Correr los quality gates completos (ruff, mypy, pytest con cobertura ≥ 90 % dominio y ≥ 80 % global, pip-audit, lint/typecheck/vitest/build/pnpm audit, Playwright) y validar a mano quickstart.md › Escenarios 1–9
 
 ---
 
