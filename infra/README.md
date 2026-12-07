@@ -185,16 +185,84 @@ movimientos; los demás usuarios no cambian. Las copias de seguridad la conserva
 
 ## Copias y restauración
 
-_(T067)_
+- Job `finanzas-backup`, diario a las 03:00 (America/Bogota) por Cloud Scheduler:
+  `pg_dump --format=custom` al bucket `finanzas-backups-<proyecto>`, que borra los archivos a
+  los 35 días.
+- Si una ejecución falla llega un email (alerta "Copia de la base fallida").
+- Copia manual: `gcloud run jobs execute finanzas-backup --region=us-east1 --wait`.
+
+**Probar la restauración** (spec 004 V9; repetir cada 6 meses):
+
+1. En Neon, crear una *branch* vacía (`Branches › New branch › Schema only`, o una base nueva)
+   y copiar su URL.
+2. Descargar la última copia y restaurarla ahí:
+
+   ```bash
+   gcloud storage ls "gs://finanzas-backups-$PROJECT_ID/" | tail -1
+   gcloud storage cp "gs://finanzas-backups-$PROJECT_ID/<archivo>.dump" backups/
+   read -rs -p "URL de la branch: " TEST_URL; echo
+   docker run --rm -v "$PWD/backups:/b" -e FINANZAS_DATABASE_URL="$TEST_URL" finanzas:prod \
+     python -m finanzas.ops.backup restore /b/<archivo>.dump
+   ```
+
+3. Comparar saldos por cuenta entre producción y la branch (mismo resultado):
+
+   ```sql
+   select a.user_id, a.name, a.initial_balance_minor + coalesce(sum(t.signed_amount_minor), 0)
+   from accounts a left join transactions t on t.account_id = a.id
+   group by a.id order by a.user_id, a.name;
+   ```
+
+4. Borrar la branch y el archivo local.
+
+**Restaurar producción** (desastre): detener el tráfico
+(`gcloud run services update finanzas --region=us-east1 --max-instances=0`), restaurar en la
+base de producción con el mismo comando, volver a `--max-instances=1` y verificar los saldos.
 
 ## Diagnóstico
 
-_(T067)_
+Mismo flujo que en local (README › Depurar un reporte), con Cloud Logging y Phoenix Cloud.
+Logs y trazas se guardan 90 días y no tienen montos, descripciones, nombres de cuenta, emails
+ni transcripciones.
+
+- **Con el código** que vio el usuario (`7K3F-9QXA`):
+
+  ```bash
+  gcloud logging read 'jsonPayload.ref="7K3F-9QXA"' --freshness=30d --format=json
+  ```
+
+  En Phoenix Cloud: filtrar spans por `attributes['request']['ref'] == '7K3F-9QXA'`.
+- **Sin código**: obtener el id interno del usuario en la consola SQL de Neon
+  (`select id from users where email = '…';`) y filtrar por usuario y hora:
+
+  ```bash
+  gcloud logging read 'jsonPayload.event="request" AND jsonPayload.user_id="<id>"' --freshness=2d \
+    --format='table(timestamp, jsonPayload.operation, jsonPayload.outcome, jsonPayload.error_code, jsonPayload.ref)'
+  ```
+
+- Errores inesperados: `gcloud logging read 'severity>=ERROR' --freshness=1d`.
 
 ## Costos
 
-_(T067)_
+Esperado con 3 usuarios: **~USD 1–2/mes** (casi todo OpenAI); costo fijo ~0 (free tiers de
+Cloud Run, Neon, Scheduler, Secret Manager y Logging; Artifact Registry guarda 3 imágenes).
+
+- **Presupuesto** GCP: USD 5/mes con emails al 50, 90 y 100 % (`budget.tf`). Es una alerta, no
+  un tope: si llega, revisar en *Billing › Reports* qué servicio creció.
+- **OpenAI**: proyecto y key solo de producción; en *Settings › Limits* fijar un tope mensual
+  (p. ej. USD 5). Al alcanzarlo, las notas de voz responden "El servicio de voz no está
+  disponible" y el resto de la app sigue funcionando.
+- **Secret Manager**: 6 versiones activas gratis; destruir las viejas al rotar (Secretos).
 
 ## DPA de proveedores
 
-_(T067)_
+Antes de invitar a terceros (ADR 0005, transmisión internacional), aceptar y guardar fecha:
+
+| Proveedor | Dónde | Aceptado |
+|---|---|---|
+| Google Cloud | Console › IAM › *Legal and compliance* › Cloud Data Processing Addendum | ☐ |
+| Neon | Términos del servicio y DPA (sitio de Neon › Legal) | ☐ |
+| OpenAI | Platform › Settings › *Data controls* / DPA | ☐ |
+| Arize (Phoenix Cloud) | Términos y DPA de Arize | ☐ |
+
+Verificar también que EE.UU. sigue en la lista de países adecuados de la SIC.

@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import sys
 
+import pytest
+
 from finanzas.domain.errors import AccountArchivedError
 from finanzas.infrastructure.logging import error_where, safe_exc_info
 
@@ -54,3 +56,23 @@ def test_error_where_is_the_last_frame_of_the_app() -> None:
 
 def test_error_where_without_app_frames_is_none() -> None:
     assert error_where(ValueError("x"), package="finanzas") is None
+
+
+def test_every_line_carries_a_cloud_logging_severity(caplog: pytest.LogCaptureFixture) -> None:
+    """spec 004 research R16: Cloud Logging reads `severity` from the JSON payload."""
+    import json
+    import logging
+
+    from finanzas.infrastructure.logging import configure_logging, get_logger
+
+    configure_logging("DEBUG")  # basicConfig(force=True) drops caplog's handler: re-add it
+    logging.getLogger().addHandler(caplog.handler)
+    caplog.set_level(logging.DEBUG)
+    logger = get_logger("severity-test")
+
+    logger.info("event_info")
+    logger.warning("event_warning")
+    logger.error("event_error")
+
+    lines = [json.loads(r.getMessage()) for r in caplog.records if r.name == "severity-test"]
+    assert [line["severity"] for line in lines] == ["INFO", "WARNING", "ERROR"]

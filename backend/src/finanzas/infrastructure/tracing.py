@@ -18,6 +18,7 @@ import re
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from typing import Any
+from urllib.parse import unquote
 
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
@@ -110,13 +111,42 @@ def use_provider(provider: trace.TracerProvider | None) -> None:
     _provider = provider
 
 
-def setup_tracing(endpoint: str | None) -> None:
-    """Export to Phoenix over OTLP/HTTP when an endpoint is configured; otherwise no-op."""
+# Cloud Run throttles the CPU between requests: export soon instead of every 5 s (spec 004 R17).
+EXPORT_DELAY_MILLIS = 1000
+
+
+def parse_otlp_headers(raw: str | None) -> dict[str, str] | None:
+    """`k=v,k2=v2` with URL-encoded values, like OTEL_EXPORTER_OTLP_HEADERS."""
+    if not raw:
+        return None
+    headers: dict[str, str] = {}
+    for pair in raw.split(","):
+        key, sep, value = pair.partition("=")
+        if sep and key.strip():
+            headers[key.strip()] = unquote(value.strip())
+    return headers or None
+
+
+def setup_tracing(endpoint: str | None, headers: str | None = None) -> None:
+    """Export to Phoenix over OTLP/HTTP when an endpoint is configured; otherwise no-op.
+
+    `headers` authenticates against Phoenix Cloud (FINANZAS_OTEL_HEADERS, a secret).
+    """
     if not endpoint:
         return
     provider = TracerProvider(resource=Resource.create({"service.name": "finanzas"}))
-    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=endpoint)))
+    exporter = OTLPSpanExporter(endpoint=endpoint, headers=parse_otlp_headers(headers))
+    provider.add_span_processor(
+        BatchSpanProcessor(exporter, schedule_delay_millis=EXPORT_DELAY_MILLIS)
+    )
     use_provider(provider)
+
+
+def shutdown_tracing() -> None:
+    """Flush pending spans when the instance stops (Cloud Run sends SIGTERM first)."""
+    if isinstance(_provider, TracerProvider):
+        _provider.force_flush()
+        _provider.shutdown()
 
 
 def _tracer() -> trace.Tracer:

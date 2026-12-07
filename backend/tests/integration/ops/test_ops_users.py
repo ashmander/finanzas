@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import create_engine, delete, func, select
 
 from finanzas.application.data_policy import CURRENT_POLICY_VERSION
 from finanzas.config import Settings
@@ -220,9 +220,7 @@ class TestConsent:
         ana_id = _user_id(url, ANA)
         engine = create_engine(url)
         with engine.begin() as conn:
-            conn.execute(
-                DataConsentModel.__table__.delete().where(DataConsentModel.user_id == ana_id)
-            )
+            conn.execute(delete(DataConsentModel).where(DataConsentModel.user_id == ana_id))
         engine.dispose()
 
         assert run(url, "consent", "--email", ANA) == 0

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from datetime import timedelta
 
 from fastapi import FastAPI, Request, Response
@@ -30,7 +31,7 @@ from finanzas.infrastructure.ai.factory import build_entry_interpreter, build_sp
 from finanzas.infrastructure.db import create_db_engine, create_session_factory
 from finanzas.infrastructure.logging import configure_logging, request_context_middleware
 from finanzas.infrastructure.security import SystemClock
-from finanzas.infrastructure.tracing import instrument_engine, setup_tracing
+from finanzas.infrastructure.tracing import instrument_engine, setup_tracing, shutdown_tracing
 
 API_PREFIX = "/api/v1"
 _DOCS_PATHS = (f"{API_PREFIX}/docs", f"{API_PREFIX}/redoc")
@@ -124,6 +125,12 @@ def _note_id_key(secret: SecretStr | None) -> bytes:
     return value.encode() if value else _DEV_NOTE_ID_KEY
 
 
+@asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    yield
+    shutdown_tracing()
+
+
 def create_app(settings: Settings | None = None, *, clock: Clock | None = None) -> FastAPI:
     settings = settings or Settings()
     clock = clock or SystemClock()
@@ -131,6 +138,7 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
 
     is_prod = settings.env == "production"
     app = FastAPI(
+        lifespan=_lifespan,
         title="Finanzas API",
         version="1.0.0",
         openapi_url=None if is_prod else f"{API_PREFIX}/openapi.json",
@@ -163,7 +171,10 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
     app.state.note_id_key = note_id_key
     app.state.speech_to_text = build_speech_to_text(settings)
     app.state.entry_interpreter = build_entry_interpreter(settings)
-    setup_tracing(settings.otel_endpoint)
+    setup_tracing(
+        settings.otel_endpoint,
+        settings.otel_headers.get_secret_value() if settings.otel_headers else None,
+    )
 
     install_error_handlers(app)
 

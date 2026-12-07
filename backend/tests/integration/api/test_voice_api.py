@@ -288,3 +288,19 @@ def test_oversized_upload_is_rejected_before_parsing(
     assert response.status_code == 413
     assert response.json()["type"] == "/problems/audio_too_large"
     assert fakes[0].calls == []
+
+
+def test_with_the_provider_down_the_rest_of_the_app_keeps_working(
+    ana: TestClient, fakes: tuple[Any, FakeEntryInterpreter]
+) -> None:
+    """spec 004 edge case: the provider's spending cap only affects voice notes."""
+    fakes[1].error = VoiceProviderError()
+    assert post_note(ana).status_code == 502
+
+    account_id = ana.get(f"{API}/accounts").json()[0]["id"]
+    created = ana.post(
+        f"{API}/transactions",
+        json={"account_id": account_id, "kind": "expense", "amount": "1000", "description": "x"},
+    )
+    assert created.status_code == 201
+    assert ana.get(f"{API}/summary").status_code == 200

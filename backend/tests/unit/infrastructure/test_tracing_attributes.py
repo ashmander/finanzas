@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from typing import ClassVar
 
 import pytest
 from opentelemetry.sdk.trace import TracerProvider
@@ -237,3 +238,62 @@ def test_signed_note_id_is_bound_to_its_user_and_key() -> None:
     assert tracing.verify_note_id(token, "ana", b"k2") is None  # another key
     assert tracing.verify_note_id(plain, "ana", b"k1") is None  # unsigned
     assert tracing.verify_note_id(token.upper(), "ana", b"k1") is None
+
+
+class _RecordingExporter:
+    instances: ClassVar[list[_RecordingExporter]] = []
+
+    def __init__(self, *, endpoint: str, headers: dict[str, str] | None = None) -> None:
+        self.endpoint = endpoint
+        self.headers = headers
+        _RecordingExporter.instances.append(self)
+
+    def export(self, spans: object) -> object:  # pragma: no cover - never reached
+        raise AssertionError
+
+    def shutdown(self) -> None:
+        return None
+
+    def force_flush(self, timeout_millis: int = 30000) -> bool:
+        return True
+
+
+@pytest.fixture
+def recording_exporter(monkeypatch: pytest.MonkeyPatch) -> Iterator[type[_RecordingExporter]]:
+    _RecordingExporter.instances = []
+    monkeypatch.setattr(tracing, "OTLPSpanExporter", _RecordingExporter)
+    yield _RecordingExporter
+    tracing.shutdown_tracing()
+    tracing.use_provider(None)
+
+
+def test_otlp_headers_are_parsed_for_the_exporter(
+    recording_exporter: type[_RecordingExporter],
+) -> None:
+    """spec 004 research R17: Phoenix Cloud authenticates traces with a header."""
+    tracing.setup_tracing("https://phoenix.example/v1/traces", "api_key=abc%3D123, x-team = fin")
+
+    (exporter,) = recording_exporter.instances
+    assert exporter.endpoint == "https://phoenix.example/v1/traces"
+    assert exporter.headers == {"api_key": "abc=123", "x-team": "fin"}
+
+
+def test_without_headers_the_exporter_gets_none(
+    recording_exporter: type[_RecordingExporter],
+) -> None:
+    tracing.setup_tracing("http://localhost:6006/v1/traces", None)
+
+    assert recording_exporter.instances[0].headers is None
+
+
+def test_spans_are_exported_within_a_second(recording_exporter: type[_RecordingExporter]) -> None:
+    """Cloud Run throttles CPU between requests: export soon, not every 5 s."""
+    tracing.setup_tracing("http://localhost:6006/v1/traces", None)
+
+    assert tracing.EXPORT_DELAY_MILLIS == 1000
+
+
+def test_shutdown_without_tracing_is_a_no_op() -> None:
+    tracing.use_provider(None)
+
+    tracing.shutdown_tracing()

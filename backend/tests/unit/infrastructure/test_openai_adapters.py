@@ -377,3 +377,31 @@ def test_prompt_has_generic_rules_for_third_parties_and_similar_names() -> None:
     # Generic: no concrete account name is hard-coded in the rules.
     for name in ("nube", "davivienda", "davis", "bancolombia"):
         assert name not in prompt, name
+
+
+# --- spec 004: spending cap reached in the provider ------------------------------------------
+
+QUOTA_EXCEEDED: Handler = lambda _: httpx2.Response(  # noqa: E731
+    429,
+    json={
+        "error": {
+            "message": PROVIDER_SECRET,
+            "type": "insufficient_quota",
+            "code": "insufficient_quota",
+        }
+    },
+)
+
+
+def test_spending_cap_in_transcription_is_a_provider_error() -> None:
+    with pytest.raises(VoiceProviderError) as exc:
+        OpenAISpeechToText(client(QUOTA_EXCEEDED), model="m").transcribe(
+            b"a", "audio/webm", hints=[]
+        )
+    assert PROVIDER_SECRET not in str(exc.value)
+
+
+def test_spending_cap_in_interpretation_is_a_provider_error() -> None:
+    with pytest.raises(VoiceProviderError) as exc:
+        OpenAICompatibleInterpreter(client(QUOTA_EXCEEDED), model="mini").interpret("x", context())
+    assert PROVIDER_SECRET not in str(exc.value)
