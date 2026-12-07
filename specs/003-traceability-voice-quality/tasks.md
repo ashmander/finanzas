@@ -177,15 +177,15 @@ alarma.
 
 ### Tests primero (deben fallar)
 
-- [ ] T037 [P] [US3] Test unitario en backend/tests/unit/evals/test_drift_report.py: dado un conjunto de spans `voice.draft`/`voice.outcome` en memoria (sin Phoenix), `compute_rates()` une por `voice.note_id` y devuelve el % de corrección por campo y el % de descarte agrupados por (`llm.model_name`, `prompt.version`, modelo STT); las notas sin outcome se reportan aparte
+- [X] T037 [P] [US3] Test unitario en backend/tests/unit/evals/test_drift_report.py: dado un conjunto de spans `voice.draft`/`voice.outcome` en memoria (sin Phoenix), `compute_rates()` une por `voice.note_id` y devuelve el % de corrección por campo y el % de descarte agrupados por (`llm.model_name`, `prompt.version`, modelo STT); las notas sin outcome se reportan aparte
 
 ### Implementación
 
-- [ ] T038 [US3] Crear backend/evals/voice/drift_report.py (`python -m evals.voice.drift_report --since 7d [--annotate]`):
+- [X] T038 [US3] Crear backend/evals/voice/drift_report.py (`python -m evals.voice.drift_report --since 7d [--annotate]`):
   - lee spans de Phoenix con `arize-phoenix-client`;
   - usa `compute_rates()` e imprime una tabla markdown;
   - con `--annotate`, escribe la anotación `correction` (score = `corrected.count`, label = `voice.decision`) en cada span `voice.draft` (research.md › R8).
-- [ ] T039 [P] [US3] Crear backend/evals/voice/README.md con el procedimiento ante alarma (FR-014):
+- [X] T039 [P] [US3] Crear backend/evals/voice/README.md con el procedimiento ante alarma (FR-014):
   - cuándo: tasa de un campo > 2× la del periodo anterior, reporte de usuario o cambio de modelo;
   - cómo: correr `drift_report`, luego `run_eval`, y comparar con `results/` anteriores;
   - dónde se guarda el resultado.
