@@ -60,11 +60,15 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/RequestId'
+        '400':
+          $ref: '#/components/responses/Problem'
         '401':
           $ref: '#/components/responses/Problem'
         '403':
           $ref: '#/components/responses/Problem'
         '422':
+          $ref: '#/components/responses/Problem'
+        '429':
           $ref: '#/components/responses/Problem'
 
 components:

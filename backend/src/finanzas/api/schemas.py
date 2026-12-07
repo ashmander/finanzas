@@ -38,6 +38,10 @@ PositiveDecimalString = Annotated[
 ]
 
 
+# data-model.md › 5. note_id: `{trace_id}-{span_id}` in lowercase hex.
+NOTE_ID_PATTERN = r"^[0-9a-f]{32}-[0-9a-f]{16}$"
+
+
 class ApiModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -395,3 +399,29 @@ class VoiceDraftResultOut(ApiModel):
     )
     draft: VoiceDraftOut
     quota: VoiceQuotaOut
+    note_id: str = Field(
+        pattern=NOTE_ID_PATTERN,
+        description="Identificador opaco de la nota para POST /voice-drafts/{note_id}/outcome",
+    )
+
+
+# --- spec 003: voice draft outcome (data-model.md › 5) -----------------------------------------
+
+CorrectableField = Literal[
+    "kind", "account", "to_account", "amount", "date", "description", "category"
+]
+
+
+class VoiceDraftOutcomeIn(ApiModel):
+    """data-model.md › VoiceDraftOutcome.outcome, VoiceDraftOutcome.corrected_fields."""
+
+    outcome: Literal["confirmed", "discarded"]
+    corrected_fields: list[CorrectableField] = Field(max_length=7)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> VoiceDraftOutcomeIn:
+        if len(set(self.corrected_fields)) != len(self.corrected_fields):
+            raise ValueError("corrected_fields must not repeat")
+        if self.outcome == "discarded" and self.corrected_fields:
+            raise ValueError("a discarded draft has no corrected fields")
+        return self

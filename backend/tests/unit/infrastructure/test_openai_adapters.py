@@ -299,3 +299,68 @@ def test_interpreter_http_error_hides_provider_text() -> None:
     with pytest.raises(VoiceProviderError) as exc:
         OpenAICompatibleInterpreter(client(handler), model="mini").interpret("x", context())
     assert PROVIDER_SECRET not in str(exc.value)
+
+
+# --- spec 003: OpenInference attributes and versions (T026) ------------------------------------
+
+
+def _interpret_with_spans(handler: Handler) -> dict[str, Any]:
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    tracing.use_provider(provider)
+    try:
+        OpenAICompatibleInterpreter(client(handler), model="gpt-5.4-mini").interpret(
+            "pagué 50 mil con la Nu", context()
+        )
+    finally:
+        tracing.use_provider(None)
+    (span,) = exporter.get_finished_spans()
+    return dict(span.attributes or {})
+
+
+def test_interpreter_span_has_openinference_cost_attributes_and_versions() -> None:
+    content = json.dumps(
+        {
+            "kind": "expense",
+            "account_ref": "a1",
+            "from_account_ref": None,
+            "to_account_ref": None,
+            "category_ref": None,
+            "amount": "50000",
+            "date": None,
+            "description": None,
+        }
+    )
+    attributes = _interpret_with_spans(lambda _: chat_response(content))
+    assert attributes["openinference.span.kind"] == "LLM"
+    assert attributes["llm.provider"] == "openai"
+    # The snapshot that answered, not the configured alias (research.md R6).
+    assert attributes["llm.model_name"] == "gpt-test-mini"
+    assert attributes["llm.token_count.prompt"] == 120
+    assert attributes["llm.token_count.completion"] == 30
+    assert attributes["llm.token_count.total"] == 150
+    assert attributes["prompt.version"]
+    assert attributes["schema.version"]
+    assert attributes["provider.result"] == "ok"
+    assert "Nu" not in repr(attributes)
+
+
+def test_transcription_span_has_openinference_attributes_and_prompt_version() -> None:
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    tracing.use_provider(provider)
+    try:
+        OpenAISpeechToText(
+            client(lambda _: httpx2.Response(200, json={"text": "hola"})),
+            model="gpt-4o-mini-transcribe",
+        ).transcribe(b"audio", "audio/webm", hints=["Nu"])
+    finally:
+        tracing.use_provider(None)
+    (span,) = exporter.get_finished_spans()
+    attributes = dict(span.attributes or {})
+    assert attributes["openinference.span.kind"] == "LLM"
+    assert attributes["llm.model_name"] == "gpt-4o-mini-transcribe"
+    assert attributes["prompt.version"]
+    assert attributes["provider.result"] == "ok"

@@ -111,6 +111,11 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
     app.state.voice_limiter = FixedWindowRateLimiter(
         max_attempts=settings.voice_per_minute, window=timedelta(minutes=1), now=clock.now
     )
+    # Draft outcomes are telemetry (spec 003 R7): their own, generous limit, so reporting an
+    # outcome never uses up the 3-notes-per-minute budget.
+    app.state.voice_outcome_limiter = FixedWindowRateLimiter(
+        max_attempts=30, window=timedelta(minutes=1), now=clock.now
+    )
     app.state.speech_to_text = build_speech_to_text(settings)
     app.state.entry_interpreter = build_entry_interpreter(settings)
     setup_tracing(settings.otel_endpoint)

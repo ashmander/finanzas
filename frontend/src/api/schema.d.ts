@@ -347,6 +347,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/voice-drafts/{note_id}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar si el borrador de voz se confirmó o descartó (spec 003 FR-012)
+         * @description Telemetry only: no value is received, nothing is persisted, the quota is unchanged.
+         */
+        post: operations["record_voice_outcome_api_v1_voice_drafts__note_id__outcome_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/voice-drafts/quota": {
         parameters: {
             query?: never;
@@ -856,6 +876,19 @@ export interface components {
             /** Confirmable */
             confirmable: boolean;
         };
+        /**
+         * VoiceDraftOutcomeIn
+         * @description data-model.md › VoiceDraftOutcome.outcome, VoiceDraftOutcome.corrected_fields.
+         */
+        VoiceDraftOutcomeIn: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "confirmed" | "discarded";
+            /** Corrected Fields */
+            corrected_fields: ("kind" | "account" | "to_account" | "amount" | "date" | "description" | "category")[];
+        };
         /** VoiceDraftResultOut */
         VoiceDraftResultOut: {
             /**
@@ -865,6 +898,11 @@ export interface components {
             transcript: string;
             draft: components["schemas"]["VoiceDraftOut"];
             quota: components["schemas"]["VoiceQuotaOut"];
+            /**
+             * Note Id
+             * @description Identificador opaco de la nota para POST /voice-drafts/{note_id}/outcome
+             */
+            note_id: string;
         };
         /**
          * VoiceMissingField
@@ -2141,6 +2179,80 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    record_voice_outcome_api_v1_voice_drafts__note_id__outcome_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceDraftOutcomeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

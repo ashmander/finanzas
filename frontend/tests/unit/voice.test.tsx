@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Schemas } from '../../src/api/client'
+import { correctedFields } from '../../src/features/voice/corrections'
 import {
   json,
   mockApi,
@@ -35,6 +36,8 @@ const BANCOLOMBIA: Account = {
 const WALLET_USD: Account = { ...NU, id: 'acc-usd', name: 'Wallet', currency: 'USD' }
 const FOOD: Category = { id: 'cat-food', name: 'Alimentación', kind: 'expense', is_system: true }
 const QUOTA = { limit: 20, used: 3, remaining: 17, resets_at: '2026-12-03T05:00:00Z' }
+const NOTE_ID = `${'a'.repeat(32)}-${'b'.repeat(16)}`
+const OUTCOME_PATH = `/voice-drafts/${NOTE_ID}/outcome`
 
 function result(draft: Partial<VoiceDraftResult['draft']> = {}): VoiceDraftResult {
   return {
@@ -55,6 +58,7 @@ function result(draft: Partial<VoiceDraftResult['draft']> = {}): VoiceDraftResul
       ...draft,
     },
     quota: { ...QUOTA, used: 4, remaining: 16 },
+    note_id: NOTE_ID,
   }
 }
 
@@ -117,6 +121,7 @@ function voiceApi(
     'GET /voice-drafts/quota': () => json(QUOTA),
     'POST /voice-drafts': onDraft,
     'POST /transactions': () => json({ id: 'tx-1' }, 201),
+    [`POST ${OUTCOME_PATH}`]: () => new Response(null, { status: 204 }),
     ...extra,
   })
 }
@@ -594,5 +599,129 @@ describe('registro por voz: validación y casos límite', () => {
     await recordNote(user)
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
+  })
+})
+
+// --- spec 003 US2: draft outcome (FR-012) --------------------------------------------------
+
+describe('correctedFields (spec 003 data-model.md › CorrectableField)', () => {
+  const draft = result().draft
+  const submitted = {
+    kind: 'expense' as const,
+    account_id: NU.id,
+    to_account_id: '',
+    amount: '50000',
+    transaction_date: '2026-12-01',
+    description: 'Rappi',
+    category_id: FOOD.id,
+  }
+
+  it('is empty when nothing changed (amount compared as a number)', () => {
+    expect(correctedFields(draft, submitted)).toEqual([])
+  })
+
+  it('detects every field', () => {
+    expect(
+      correctedFields(draft, {
+        ...submitted,
+        kind: 'income',
+        account_id: BANCOLOMBIA.id,
+        amount: '45000',
+        transaction_date: '2026-11-30',
+        description: 'Uber',
+        category_id: '',
+      }),
+    ).toEqual(['kind', 'account', 'amount', 'date', 'description', 'category'])
+  })
+
+  it('maps the transfer source to account and the destination to to_account', () => {
+    const transfer = result({
+      kind: 'transfer',
+      account_id: null,
+      from_account_id: NU.id,
+      to_account_id: BANCOLOMBIA.id,
+      category_id: null,
+    }).draft
+    const asTransfer = { ...submitted, kind: 'transfer' as const, category_id: '' }
+    expect(correctedFields(transfer, { ...asTransfer, to_account_id: BANCOLOMBIA.id })).toEqual([])
+    expect(
+      correctedFields(transfer, {
+        ...asTransfer,
+        account_id: BANCOLOMBIA.id,
+        to_account_id: NU.id,
+      }),
+    ).toEqual(['account', 'to_account'])
+  })
+
+  it('changing an expense into a transfer marks kind, destination and category', () => {
+    expect(
+      correctedFields(draft, {
+        ...submitted,
+        kind: 'transfer',
+        to_account_id: BANCOLOMBIA.id,
+        category_id: '',
+      }),
+    ).toEqual(['kind', 'to_account', 'category'])
+  })
+})
+
+describe('resultado del borrador (spec 003 US2)', () => {
+  it('al confirmar informa los campos corregidos después de registrar', async () => {
+    installMicrophone()
+    const calls = voiceApi()
+    const { user } = renderApp('/voice')
+    await recordNote(user)
+
+    const amount = await screen.findByLabelText('Monto')
+    await user.clear(amount)
+    await user.type(amount, '45000')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    await waitFor(() => {
+      expect(calls.some((c) => c.path === OUTCOME_PATH)).toBe(true)
+    })
+    const paths = calls.map((c) => c.path)
+    expect(paths.indexOf(OUTCOME_PATH)).toBeGreaterThan(paths.indexOf('/transactions'))
+    expect(calls.find((c) => c.path === OUTCOME_PATH)?.body).toEqual({
+      outcome: 'confirmed',
+      corrected_fields: ['amount'],
+    })
+  })
+
+  it('al descartar informa descartado sin campos', async () => {
+    installMicrophone()
+    const calls = voiceApi()
+    const { user } = renderApp('/voice')
+    await recordNote(user)
+
+    await user.click(await screen.findByRole('button', { name: 'Descartar' }))
+
+    await waitFor(() => {
+      expect(calls.find((c) => c.path === OUTCOME_PATH)?.body).toEqual({
+        outcome: 'discarded',
+        corrected_fields: [],
+      })
+    })
+  })
+
+  it('si informar falla se reintenta una vez y no se muestra error', async () => {
+    installMicrophone()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const calls = voiceApi(undefined, {
+      [`POST ${OUTCOME_PATH}`]: () => problem(503, 'Unavailable'),
+    })
+    const { user } = renderApp('/voice')
+    await recordNote(user)
+    await user.click(await screen.findByRole('button', { name: 'Confirmar' }))
+
+    expect(await screen.findByText('Movimiento registrado')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(calls.filter((c) => c.path === OUTCOME_PATH)).toHaveLength(2)
+    })
+    await waitFor(() => {
+      expect(warn).toHaveBeenCalled()
+    })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    warn.mockRestore()
   })
 })

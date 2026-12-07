@@ -64,6 +64,7 @@ test('nota de voz → borrador → confirmar actualiza el saldo', async ({ page 
           confirmable: true,
         },
         quota: { ...quota, used: 1, remaining: 19 },
+        note_id: `${'a'.repeat(32)}-${'b'.repeat(16)}`,
       },
     })
   })

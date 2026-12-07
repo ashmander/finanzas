@@ -58,7 +58,7 @@ historias. **Bloquea** US1–US3.
   - Actualizar los llamadores existentes (application/voice.py, api/routes/voice.py, infrastructure/ai/*.py) sin cambiar su comportamiento.
 - [X] T008 Crear `instrument_engine(engine)` en backend/src/finanzas/infrastructure/tracing.py: registra listeners de SQLAlchemy (`before_cursor_execute`/`after_cursor_execute`/`handle_error`) que crean un span por consulta con el proveedor **activo en ese momento**, sea el de Phoenix (`setup_tracing`) o el de los tests (`use_provider`); sin proveedor no hacen nada. Atributos: `db.system`, `db.operation`, `db.statement` (parametrizada). En error, estado ERROR sin descripción y `error.type`. Llamarlo desde `create_app` en backend/src/finanzas/main.py (research.md › R3)
 - [X] T009 Agregar `reference: str | None` a `Problem` en backend/src/finanzas/api/schemas.py y rellenarlo en `problem_response` de backend/src/finanzas/api/errors.py con `request.state.ref` (data-model.md › 5. Problem.reference). `problem_response` pone además el header `X-Request-ID` con la misma ref, así el 500 (respondido por `ServerErrorMiddleware`, fuera del middleware de contexto) también lo trae. Incluye el 413 del middleware de backend/src/finanzas/main.py
-- [ ] T010 Regenerar el cliente TS (`pnpm gen:api`) en frontend/src/api/schema.d.ts con el delta de contracts/openapi.yaml, y agregar los casos de contrato 003 en backend/tests/contract/test_openapi_contract.py (Problem.reference, header X-Request-ID, VoiceDraftResult.note_id, POST /voice-drafts/{note_id}/outcome)
+- [X] T010 Regenerar el cliente TS (`pnpm gen:api`) en frontend/src/api/schema.d.ts con el delta de contracts/openapi.yaml, y agregar los casos de contrato 003 en backend/tests/contract/test_openapi_contract.py (Problem.reference, header X-Request-ID, VoiceDraftResult.note_id, POST /voice-drafts/{note_id}/outcome)
 
 **Checkpoint**: todas las respuestas de error traen `reference`; los tests T003–T005 pasan.
 
@@ -134,35 +134,35 @@ al confirmar o descartar, los campos corregidos, todo sin contenido.
 
 ### Tests primero (deben fallar)
 
-- [ ] T025 [P] [US2] Ampliar backend/tests/integration/test_voice_redaction.py (exportador en memoria, fakes):
+- [X] T025 [P] [US2] Ampliar backend/tests/integration/test_voice_redaction.py (exportador en memoria, fakes):
   - `voice.draft` tiene todos los atributos de data-model.md › voice.draft, incluidos `transcript.words`, `draft.null_fields`, `draft.account_resolved` y `voice.result=silence` para transcripción vacía;
   - `voice.transcribe` y `voice.interpret` tienen los atributos OpenInference de data-model.md › voice.transcribe / voice.interpret;
   - ningún span tiene la transcripción, ni nombres de cuenta, ni el prompt.
-- [ ] T026 [P] [US2] Ampliar backend/tests/unit/infrastructure/test_openai_adapters.py:
+- [X] T026 [P] [US2] Ampliar backend/tests/unit/infrastructure/test_openai_adapters.py:
   - `llm.model_name` del intérprete viene de `response.model`;
   - los tokens van en `llm.token_count.prompt/completion/total` como atributos de primer nivel;
   - STT registra `prompt.version` y `llm.token_count.prompt_details.audio` si el proveedor lo reporta.
-- [ ] T027 [P] [US2] Test unitario en backend/tests/unit/infrastructure/test_prompt_versions.py: el hash de `SYSTEM_PROMPT` + `response_schema` de ejemplo y el de `_PROMPT_BASE` están fijados junto a `PROMPT_VERSION`/`SCHEMA_VERSION`/`STT_PROMPT_VERSION`; cambiar el texto sin cambiar la versión hace fallar el test (research.md › R6)
-- [ ] T028 [P] [US2] Test de integración en backend/tests/integration/api/test_voice_outcome_api.py:
+- [X] T027 [P] [US2] Test unitario en backend/tests/unit/infrastructure/test_prompt_versions.py: el hash de `SYSTEM_PROMPT` + `response_schema` de ejemplo y el de `_PROMPT_BASE` están fijados junto a `PROMPT_VERSION`/`SCHEMA_VERSION`/`STT_PROMPT_VERSION`; cambiar el texto sin cambiar la versión hace fallar el test (research.md › R6)
+- [X] T028 [P] [US2] Test de integración en backend/tests/integration/api/test_voice_outcome_api.py:
   - `POST /voice-drafts` devuelve `note_id` con el patrón de data-model.md › 5. note_id, también con el tracing apagado;
   - `POST /voice-drafts/{note_id}/outcome` responde 204 con body válido (data-model.md › VoiceDraftOutcome.outcome, VoiceDraftOutcome.corrected_fields) y 422 con campo desconocido, repetidos, `discarded` con campos o `note_id` mal formado;
   - responde 401 sin sesión y 403 sin CSRF;
   - emite `voice.outcome` con los atributos y el link de data-model.md › voice.outcome;
   - no cambia la cuota.
-- [ ] T029 [P] [US2] Test unitario de `correctedFields(draft, submitted)` en frontend/tests/unit/voice.test.tsx: cada `CorrectableField` (data-model.md › CorrectableField) se detecta; `account` = cuenta u origen y `to_account` = destino; sin cambios → `[]`; cambiar tipo de gasto a transferencia marca `kind` y los campos de cuenta afectados
-- [ ] T030 [P] [US2] Test de componente en frontend/tests/unit/voice.test.tsx: al confirmar con éxito se llama `recordVoiceOutcome(note_id, confirmed, fields)` después de la mutación de 001; al descartar, con `discarded` y `[]`; si `recordVoiceOutcome` falla por red o 5xx se reintenta una vez; si vuelve a fallar, no se muestra error y el flujo sigue
+- [X] T029 [P] [US2] Test unitario de `correctedFields(draft, submitted)` en frontend/tests/unit/voice.test.tsx: cada `CorrectableField` (data-model.md › CorrectableField) se detecta; `account` = cuenta u origen y `to_account` = destino; sin cambios → `[]`; cambiar tipo de gasto a transferencia marca `kind` y los campos de cuenta afectados
+- [X] T030 [P] [US2] Test de componente en frontend/tests/unit/voice.test.tsx: al confirmar con éxito se llama `recordVoiceOutcome(note_id, confirmed, fields)` después de la mutación de 001; al descartar, con `discarded` y `[]`; si `recordVoiceOutcome` falla por red o 5xx se reintenta una vez; si vuelve a fallar, no se muestra error y el flujo sigue
 
 ### Implementación
 
-- [ ] T031 [US2] En backend/src/finanzas/infrastructure/ai/openai_interpreter.py: constantes `PROMPT_VERSION`/`SCHEMA_VERSION`; span con `openinference.span.kind=LLM`, `llm.provider`, `llm.model_name=response.model`, `prompt.version`, `schema.version` y `llm.token_count.*` (data-model.md › voice.interpret)
-- [ ] T032 [US2] En backend/src/finanzas/infrastructure/ai/openai_stt.py: `STT_PROMPT_VERSION` y atributos OpenInference de data-model.md › voice.transcribe (tokens de audio si vienen)
-- [ ] T033 [US2] En backend/src/finanzas/application/voice.py, `VoiceDraftResult` incluye las métricas sin contenido que necesita el span: n.º de cuentas y categorías del contexto, n.º de palabras de la transcripción y transcripción vacía → `silence`. El texto no sale del caso de uso salvo en `transcript`, como hoy
-- [ ] T034 [US2] En backend/src/finanzas/api/routes/voice.py:
+- [X] T031 [US2] En backend/src/finanzas/infrastructure/ai/openai_interpreter.py: constantes `PROMPT_VERSION`/`SCHEMA_VERSION`; span con `openinference.span.kind=LLM`, `llm.provider`, `llm.model_name=response.model`, `prompt.version`, `schema.version` y `llm.token_count.*` (data-model.md › voice.interpret)
+- [X] T032 [US2] En backend/src/finanzas/infrastructure/ai/openai_stt.py: `STT_PROMPT_VERSION` y atributos OpenInference de data-model.md › voice.transcribe (tokens de audio si vienen)
+- [X] T033 [US2] En backend/src/finanzas/application/voice.py, `VoiceDraftResult` incluye las métricas sin contenido que necesita el span: n.º de cuentas y categorías del contexto, n.º de palabras de la transcripción y transcripción vacía → `silence`. El texto no sale del caso de uso salvo en `transcript`, como hoy
+- [X] T034 [US2] En backend/src/finanzas/api/routes/voice.py:
   - `voice.draft` escribe los atributos de data-model.md › voice.draft (UA vía `browser_family`, `duration_bucket`, `draft.null_fields`, `*_resolved`);
   - la respuesta incluye `note_id`;
-  - nuevo `POST /voice-drafts/{note_id}/outcome` (`record_voice_outcome`, auth + CSRF) que valida con `VoiceDraftOutcomeIn` en backend/src/finanzas/api/schemas.py (data-model.md › VoiceDraftOutcome.outcome, VoiceDraftOutcome.corrected_fields, CorrectableField; `note_id` según data-model.md › 5. note_id), comparte el limitador por minuto de voz (`voice_limiter`) para evitar un flujo masivo de spans, emite el span `voice.outcome` con link y la línea de log `voice_outcome`, y responde 204 (research.md › R7).
-- [ ] T035 [P] [US2] Crear frontend/src/features/voice/corrections.ts con `correctedFields()` puro, que devuelve solo valores de data-model.md › CorrectableField, sin repetidos (data-model.md › VoiceDraftOutcome.corrected_fields)
-- [ ] T036 [US2] En frontend/src/features/voice/api.ts y hooks.ts, agregar `recordVoiceOutcome` / `useRecordVoiceOutcome`, con **un** reintento ante error de red o 5xx (meta SC-006 ≥ 95 %) y `console.warn` si falla de nuevo, sin mostrar error al usuario. En frontend/src/features/voice/VoiceDraftForm.tsx, llamarlo tras confirmar con éxito o al descartar, pasando el `note_id` del resultado
+  - nuevo `POST /voice-drafts/{note_id}/outcome` (`record_voice_outcome`, auth + CSRF) que valida con `VoiceDraftOutcomeIn` en backend/src/finanzas/api/schemas.py (data-model.md › VoiceDraftOutcome.outcome, VoiceDraftOutcome.corrected_fields, CorrectableField; `note_id` según data-model.md › 5. note_id), tiene su propio limitador (`voice_outcome_limiter`, 30/min; *cambio en implementación*: compartir `voice_limiter` gastaría el límite de 3 notas/min) para evitar un flujo masivo de spans, emite el span `voice.outcome` con link y la línea de log `voice_outcome`, y responde 204 (research.md › R7).
+- [X] T035 [P] [US2] Crear frontend/src/features/voice/corrections.ts con `correctedFields()` puro, que devuelve solo valores de data-model.md › CorrectableField, sin repetidos (data-model.md › VoiceDraftOutcome.corrected_fields)
+- [X] T036 [US2] En frontend/src/features/voice/api.ts y hooks.ts, agregar `recordVoiceOutcome` / `useRecordVoiceOutcome`, con **un** reintento ante error de red o 5xx (meta SC-006 ≥ 95 %) y `console.warn` si falla de nuevo, sin mostrar error al usuario. En frontend/src/features/voice/VoiceDraftForm.tsx, llamarlo tras confirmar con éxito o al descartar, pasando el `note_id` del resultado
 
 **Checkpoint**: quickstart.md › Escenario 5 pasa; Phoenix muestra el costo por nota.
 
