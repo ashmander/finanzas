@@ -16,9 +16,13 @@ from collections.abc import Iterator
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from sqlalchemy import Engine, insert
 
 from finanzas.config import Settings
+from finanzas.infrastructure import tracing
 from finanzas.infrastructure.models import Base, CategoryModel
 from finanzas.infrastructure.seed import system_category_rows
 from finanzas.main import create_app
@@ -67,6 +71,17 @@ def app(settings: Settings, clock: FakeClock) -> Iterator[FastAPI]:
 def client(app: FastAPI) -> Iterator[TestClient]:
     with TestClient(app, raise_server_exceptions=False) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def span_exporter() -> Iterator[InMemorySpanExporter]:
+    """Route every span (root, database, voice) to memory for the duration of a test."""
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    tracing.use_provider(provider)
+    yield exporter
+    tracing.use_provider(None)
 
 
 def _docker_available() -> bool:

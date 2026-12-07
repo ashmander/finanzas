@@ -53,6 +53,7 @@ export function LoginPage() {
       <form noValidate onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-4">
         <ProblemAlert
           message={loginMutation.isError ? loginErrorMessage(loginMutation.error) : null}
+          error={loginMutation.error}
         />
         <FormField id="email" label="Email" error={errors.email?.message}>
           <Input

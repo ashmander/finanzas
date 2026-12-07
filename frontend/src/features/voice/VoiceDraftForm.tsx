@@ -235,6 +235,7 @@ export function VoiceDraftForm({
               ? `No se pudo registrar ${isTransfer ? 'la transferencia' : 'el movimiento'}. Inténtalo de nuevo.`
               : null
           }
+          error={mutation.error}
         />
       </div>
       <fieldset className="flex flex-wrap gap-4 sm:col-span-2">

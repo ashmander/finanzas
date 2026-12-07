@@ -87,7 +87,10 @@ export function VoiceRecorderPage() {
 
       {errorMessage && (
         <div className="flex flex-col gap-2">
-          <ProblemAlert message={errorMessage} />
+          <ProblemAlert
+            message={errorMessage}
+            error={state.status === 'error' ? null : interpretMutation.error}
+          />
           <Link
             to="/transactions/new"
             className="text-sm font-medium text-emerald-700 hover:underline"

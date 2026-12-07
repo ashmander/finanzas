@@ -148,6 +148,7 @@ export function AccountForm({ account, onDone }: AccountFormProps) {
                 ? 'No se pudo guardar la cuenta. Inténtalo de nuevo.'
                 : null
             }
+            error={mutation.error}
           />
         </div>
         <FormField id="name" label="Nombre" error={errors.name?.message}>

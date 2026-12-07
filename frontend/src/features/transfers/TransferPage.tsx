@@ -53,7 +53,9 @@ export function TransferPage() {
           Cargando cuentas…
         </p>
       )}
-      {accountsQuery.isError && <ProblemAlert message="No se pudieron cargar las cuentas." />}
+      {accountsQuery.isError && (
+        <ProblemAlert message="No se pudieron cargar las cuentas." error={accountsQuery.error} />
+      )}
       {accountsQuery.isSuccess && accounts.length < 2 && (
         <p className="text-sm text-slate-600">
           Necesitas al menos dos cuentas activas para transferir.{' '}
@@ -166,6 +168,7 @@ function TransferForm({ accounts, timezone }: { accounts: Account[]; timezone: s
             message={
               unexpectedError ? 'No se pudo registrar la transferencia. Inténtalo de nuevo.' : null
             }
+            error={createMutation.error}
           />
         </div>
         <FormField id="from_account_id" label="Origen" error={errors.from_account_id?.message}>

@@ -4,12 +4,14 @@
  */
 import createClient, { type Middleware } from 'openapi-fetch'
 
+import { newReference } from './reference'
 import type { components, paths } from './schema'
 
 export type Schemas = components['schemas']
 export type Problem = Schemas['Problem']
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+const REQUEST_ID_HEADER = 'X-Request-ID'
 
 let csrfToken: string | null = null
 
@@ -27,15 +29,30 @@ export function onUnauthorized(listener: () => void): () => void {
   }
 }
 
-export class ApiError extends Error {
+/** An error the user can report: its operation reference and when it happened (spec 003). */
+export interface Reportable {
+  readonly reference: string | null
+  readonly occurredAt: Date
+}
+
+export class ApiError extends Error implements Reportable {
   readonly status: number
   readonly problem: Problem | null
+  readonly reference: string | null
+  readonly occurredAt: Date
 
-  constructor(status: number, problem: Problem | null) {
-    super(problem?.title ?? `HTTP ${status}`)
+  constructor(
+    status: number,
+    problem: Problem | null,
+    reference: string | null = null,
+    occurredAt: Date = new Date(),
+  ) {
+    super(problem?.title ?? `HTTP ${String(status)}`)
     this.name = 'ApiError'
     this.status = status
     this.problem = problem
+    this.reference = reference ?? problem?.reference ?? null
+    this.occurredAt = occurredAt
   }
 
   /** Field-level validation messages keyed by field name. */
@@ -44,12 +61,32 @@ export class ApiError extends Error {
   }
 }
 
+/** The request never got a response: offline, server down or timed out (spec 003 FR-006). */
+export class NetworkError extends Error implements Reportable {
+  readonly reference: string
+  readonly occurredAt: Date
+
+  constructor(reference: string, occurredAt: Date = new Date()) {
+    super('Network error')
+    this.name = 'NetworkError'
+    this.reference = reference
+    this.occurredAt = occurredAt
+  }
+}
+
+export function isReportable(error: unknown): error is Reportable {
+  return error instanceof ApiError || error instanceof NetworkError
+}
+
 function isProblem(value: unknown): value is Problem {
   return typeof value === 'object' && value !== null && 'status' in value && 'title' in value
 }
 
 const sessionMiddleware: Middleware = {
   onRequest({ request }) {
+    if (!request.headers.has(REQUEST_ID_HEADER)) {
+      request.headers.set(REQUEST_ID_HEADER, newReference())
+    }
     if (!SAFE_METHODS.has(request.method) && csrfToken) {
       request.headers.set('X-CSRF-Token', csrfToken)
     }
@@ -63,6 +100,9 @@ const sessionMiddleware: Middleware = {
       })
     }
     return response
+  },
+  onError({ request }) {
+    return new NetworkError(request.headers.get(REQUEST_ID_HEADER) ?? newReference())
   },
 }
 
@@ -84,7 +124,11 @@ interface FetchResult<T> {
 export async function unwrap<T>(call: Promise<FetchResult<T>>): Promise<T> {
   const { data, error, response } = await call
   if (!response.ok) {
-    throw new ApiError(response.status, isProblem(error) ? error : null)
+    throw new ApiError(
+      response.status,
+      isProblem(error) ? error : null,
+      response.headers.get(REQUEST_ID_HEADER),
+    )
   }
   return data as T
 }

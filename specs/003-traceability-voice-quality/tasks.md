@@ -75,7 +75,7 @@ código visible → `jq` por `ref` y filtro en Phoenix muestran `create_transfer
 
 ### Tests primero (deben fallar)
 
-- [ ] T011 [P] [US1] Test de integración en backend/tests/integration/test_request_tracing.py (exportador en memoria + `caplog`/structlog capture):
+- [X] T011 [P] [US1] Test de integración en backend/tests/integration/test_request_tracing.py (exportador en memoria + `caplog`/structlog capture):
   - éxito, error de negocio (`account_archived`), validación (422), no autenticado (401) y 500 forzado;
   - cada caso genera **una** línea `request` con todos los campos de data-model.md › 2. Línea de log (`operation` = nombre de la ruta, `route` = plantilla, sin query) y **un** span raíz con los atributos de data-model.md › 3. Span raíz;
   - estado del span ERROR si `outcome != ok`;
@@ -83,43 +83,43 @@ código visible → `jq` por `ref` y filtro en Phoenix muestran `create_transfer
   - en el 500, la línea `request` existe, la respuesta trae `X-Request-ID` y `Problem.reference`, y el span raíz tiene `error.type`/`error.where`;
   - en el error de negocio, `error.where` apunta a la función que lanzó el `DomainError` (M1);
   - con un exportador que lanza excepción, la respuesta sale igual y la línea de log existe (FR-008).
-- [ ] T012 [P] [US1] Test de redacción de **todas** las operaciones en backend/tests/integration/test_redaction_all.py:
+- [X] T012 [P] [US1] Test de redacción de **todas** las operaciones en backend/tests/integration/test_redaction_all.py:
   - recorre registro, login fallido y exitoso, cuentas, categorías, movimientos, transferencias, anulaciones, resumen y voz (con fakes);
   - usa datos centinela (monto `987654.32`, descripción `CENTINELA-DESC`, cuenta `CENTINELA-CTA`, email `centinela@example.com`);
   - verifica que ningún centinela aparece en logs ni en ningún atributo, evento o nombre de span, incluidas las sentencias SQL (SC-004);
   - reutiliza los helpers de backend/tests/integration/test_log_redaction.py.
-- [ ] T013 [P] [US1] Test de `safe_exc_info` en backend/tests/unit/infrastructure/test_logging.py: una excepción no de dominio con un valor en su mensaje (`ValueError("monto 987654.32")`) se registra con clase, frames y `error_where` (data-model.md › 2. Línea de log.error_where) pero sin el mensaje; un `DomainError` conserva su mensaje fijo
-- [ ] T014 [P] [US1] Test unitario en frontend/tests/unit/client.test.ts:
+- [X] T013 [P] [US1] Test de `safe_exc_info` en backend/tests/unit/infrastructure/test_logging.py: una excepción no de dominio con un valor en su mensaje (`ValueError("monto 987654.32")`) se registra con clase, frames y `error_where` (data-model.md › 2. Línea de log.error_where) pero sin el mensaje; un `DomainError` conserva su mensaje fijo
+- [X] T014 [P] [US1] Test unitario en frontend/tests/unit/client.test.ts:
   - cada request lleva `X-Request-ID` con el formato corto;
   - `ApiError` expone `reference` (del header o del Problem) y `occurredAt`;
   - un fallo de `fetch` se convierte en `NetworkError` con la ref que se intentó usar;
   - `shouldRetry` sigue reintentando `NetworkError`.
-- [ ] T015 [P] [US1] Test de componente en frontend/tests/unit/problemAlert.test.tsx:
+- [X] T015 [P] [US1] Test de componente en frontend/tests/unit/problemAlert.test.tsx:
   - con `ApiError`, muestra mensaje + `Código: XXXX-XXXX · <hora local>`;
   - con `NetworkError`, muestra el mensaje de "no se pudo conectar" + código;
   - sin error no renderiza nada;
   - el código es texto seleccionable dentro del `role="alert"`;
   - determinista: zona horaria fija (`TZ=America/Bogota` en el setup de Vitest) y `occurredAt` fijo; no se usa el reloj real.
-- [ ] T016 [P] [US1] Test E2E en frontend/tests/e2e/errors.spec.ts: transferencia rechazada (API simulada con 422 + `reference`) muestra el código; red caída muestra el mensaje de conexión con código
+- [X] T016 [P] [US1] Test E2E en frontend/tests/e2e/errors.spec.ts: transferencia rechazada (API simulada con 422 + `reference`) muestra el código; red caída muestra el mensaje de conexión con código
 
 ### Implementación
 
-- [ ] T017 [US1] En backend/src/finanzas/api/deps.py, `get_current_session` liga `user_id` a los contextvars de structlog y lo guarda en `request.state` tras autenticar (research.md › R2)
-- [ ] T018 [US1] En backend/src/finanzas/api/errors.py, cada handler guarda en `request.state` `outcome` y `error_code`:
+- [X] T017 [US1] En backend/src/finanzas/api/deps.py, `get_current_session` liga `user_id` a los contextvars de structlog y lo guarda en `request.state` tras autenticar (research.md › R2)
+- [X] T018 [US1] En backend/src/finanzas/api/errors.py, cada handler guarda en `request.state` `outcome` y `error_code`:
   - `business_error` + `exc.code` en dominio, validación, CSRF y rate limit, más `error_where` (último frame de `finanzas.*` de la traza del `DomainError`) para ver en qué paso falló (data-model.md › 2. Línea de log.error_where);
   - `unexpected_error` + nombre de la clase y `error_where` en `Exception`.
   - El handler de 500 deja de pasar el mensaje original.
-- [ ] T019 [US1] Implementar el procesador `safe_exc_info` en backend/src/finanzas/infrastructure/logging.py, antes de `format_exc_info` (research.md › R4)
-- [ ] T020 [US1] Ampliar `request_context_middleware` en backend/src/finanzas/infrastructure/logging.py y backend/src/finanzas/infrastructure/tracing.py:
+- [X] T019 [US1] Implementar el procesador `safe_exc_info` en backend/src/finanzas/infrastructure/logging.py, antes de `format_exc_info` (research.md › R4)
+- [X] T020 [US1] Ampliar `request_context_middleware` en backend/src/finanzas/infrastructure/logging.py y backend/src/finanzas/infrastructure/tracing.py:
   - abre el span raíz `"{METHOD} {route}"` (kind SERVER, `openinference.span.kind=CHAIN`) antes de `call_next` para que los spans de DB y voz queden como hijos;
   - al terminar, toma `operation`/`route` del `request.scope["route"]`, y `user_id`/`outcome`/`error_code` de `request.state`;
   - escribe los atributos de data-model.md › 3. Span raíz y la línea de log de data-model.md › 2. Línea de log, con nivel según `outcome`;
   - **errores 500**: el handler de `Exception` corre en `ServerErrorMiddleware`, fuera de este middleware, así que `call_next` lanza la excepción. Envolver `call_next` en `try/except Exception`: marcar `outcome=unexpected_error`, `error_code`, `error.type` y `error.where`; escribir la línea `request` (status 500) y cerrar el span en ERROR en un `finally`; volver a lanzar la excepción. El header `X-Request-ID` del 500 lo pone `problem_response` (T009);
   - si exportar falla, no afecta la respuesta (FR-008).
-- [ ] T021 [P] [US1] Crear frontend/src/api/reference.ts con `newReference()` (base32 Crockford, `crypto.getRandomValues`, formato data-model.md › Referencia de operación.Formato)
-- [ ] T022 [US1] En frontend/src/api/client.ts: el middleware pone `X-Request-ID` en cada request; `ApiError` gana `reference`/`occurredAt`; nueva clase `NetworkError`; `unwrap` envuelve los fallos de `fetch` (research.md › R13)
-- [ ] T023 [US1] En frontend/src/components/ProblemAlert.tsx: aceptar `error?: unknown` además de `message`, mostrar `Código: … · hora` y el texto de red de FR-006
-- [ ] T024 [US1] Pasar el error a `ProblemAlert` en todas las pantallas que lo usan: frontend/src/features/auth/{LoginPage,RegisterPage}.tsx, accounts/{AccountsPage,AccountForm}.tsx, transactions/{NewTransactionPage,AccountHistoryPage}.tsx, transfers/TransferPage.tsx, summary/SummaryPage.tsx, voice/{VoiceRecorder,VoiceDraftForm}.tsx (SC-002)
+- [X] T021 [P] [US1] Crear frontend/src/api/reference.ts con `newReference()` (base32 Crockford, `crypto.getRandomValues`, formato data-model.md › Referencia de operación.Formato)
+- [X] T022 [US1] En frontend/src/api/client.ts: el middleware pone `X-Request-ID` en cada request; `ApiError` gana `reference`/`occurredAt`; nueva clase `NetworkError`; `unwrap` envuelve los fallos de `fetch` (research.md › R13)
+- [X] T023 [US1] En frontend/src/components/ProblemAlert.tsx: aceptar `error?: unknown` además de `message`, mostrar `Código: … · hora` y el texto de red de FR-006
+- [X] T024 [US1] Pasar el error a `ProblemAlert` en todas las pantallas que lo usan: frontend/src/features/auth/{LoginPage,RegisterPage}.tsx, accounts/{AccountsPage,AccountForm}.tsx, transactions/{NewTransactionPage,AccountHistoryPage}.tsx, transfers/TransferPage.tsx, summary/SummaryPage.tsx, voice/{VoiceRecorder,VoiceDraftForm}.tsx (SC-002)
 
 **Checkpoint**: quickstart.md › Escenarios 1–4 pasan; T011–T016 verdes.
 

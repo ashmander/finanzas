@@ -14,6 +14,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
+    // Deterministic local times in tests (spec 003 ProblemAlert shows the hour).
+    env: { TZ: 'America/Bogota' },
     setupFiles: ['./tests/unit/setup.ts'],
     include: ['tests/unit/**/*.test.{ts,tsx}'],
     coverage: {

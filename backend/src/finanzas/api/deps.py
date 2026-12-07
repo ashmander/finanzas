@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Annotated
 
+import structlog
 from fastapi import Depends, Request
 
 from finanzas.api.errors import CsrfError
@@ -70,6 +71,10 @@ def get_current_session(request: Request, auth: AuthServiceDep) -> CurrentSessio
     if not token:
         raise AuthenticationError
     user, session = auth.authenticate(token)
+    # Pseudonymous id for the request log line and root span (spec 003 FR-003). Never the
+    # e-mail. request.state is read by the middleware; contextvars serve the other log lines.
+    request.state.user_id = str(user.id)
+    structlog.contextvars.bind_contextvars(user_id=str(user.id))
     if request.method not in _SAFE_METHODS:
         sent = request.headers.get(CSRF_HEADER, "")
         if not secrets.compare_digest(sent.encode(), session.csrf_token.encode()):

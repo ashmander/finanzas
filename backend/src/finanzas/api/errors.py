@@ -22,7 +22,7 @@ from finanzas.domain.errors import (
     VoiceProviderError,
     VoiceQuotaExceededError,
 )
-from finanzas.infrastructure.logging import REQUEST_ID_HEADER, get_logger
+from finanzas.infrastructure.logging import REQUEST_ID_HEADER, error_where, get_logger
 
 PROBLEM_JSON = "application/problem+json"
 
@@ -57,6 +57,12 @@ def problem_response(
         body["detail"] = detail
     if errors:
         body["errors"] = errors
+    # What the request log line and root span report (spec 003 data-model.md › 2). Only a
+    # 500 without a code is unexpected; everything else is a documented, expected error.
+    request.state.outcome = (
+        "unexpected_error" if code is None and status >= 500 else ("business_error")
+    )
+    request.state.error_code = code or f"http_{status}"
     # The operation reference the user can report (spec 003 FR-002). Set here, not only in
     # the logging middleware, because a 500 is answered outside that middleware.
     ref: str | None = getattr(request.state, "ref", None)
@@ -115,6 +121,7 @@ def _allowed_methods(request: Request) -> str:
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(DomainError)
     async def domain_error(request: Request, exc: DomainError) -> JSONResponse:
+        request.state.error_where = error_where(exc)
         errors = [{"field": exc.field, "message": exc.message}] if exc.field else None
         headers = (
             {"Retry-After": str(exc.retry_after_seconds)}
@@ -169,7 +176,10 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+        # The message is dropped by safe_exc_info; the frames show where it failed.
         get_logger("finanzas.errors").error(
-            "unhandled_exception", path=request.url.path, exc_info=exc
+            "unhandled_exception", error_code=type(exc).__name__, exc_info=exc
         )
-        return problem_response(500, request=request)
+        response = problem_response(500, request=request)
+        request.state.error_code = type(exc).__name__
+        return response

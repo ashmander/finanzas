@@ -131,6 +131,9 @@ class TracedSpan:
             if key in ALLOWED_ATTRIBUTES and value is not None:
                 self._span.set_attribute(key, value)
 
+    def rename(self, name: str) -> None:
+        self._span.update_name(name)
+
     def fail(self) -> None:
         """Mark as failed without a description: exception messages may carry values."""
         self._span.set_status(Status(StatusCode.ERROR))
