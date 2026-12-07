@@ -235,7 +235,11 @@ tasks) los confirma antes del primer `apply`.
   (`FINANZAS_OTEL_HEADERS`, secreto, pasado al `OTLPSpanExporter(headers=…)`). Exportación
   asíncrona (ya existe) con `schedule_delay` corto (1 s) y `force_flush` en el apagado: Cloud
   Run reduce la CPU fuera de una request, así que algún span puede llegar con retraso.
-  Verificar antes de usarlo: retención y límites del free tier (si < 90 días, se acepta y se
+  **Verificado 2026-12-07** (cuenta creada, plan Free): 25.000 spans/mes, 1 GB, **15 días** de
+  retención (ventana móvil). Medido: ~5 spans por request (raíz + 1 por consulta SQL); con 3
+  usuarios ≈ 11k spans/mes, margen ~2×. Si se agota, solo se pierden trazas. Retención
+  < 90 días aceptada: la política lo declara y los logs (90 días) tienen el mismo `ref`.
+  Antes de verificarlo: retención y límites del free tier (si < 90 días, se acepta y se
   declara en la política, o se pasa a Phoenix propio en Cloud Run con base en Neon).
 - **Rationale**: FR-025 sin operar otro servicio. Encargado listado en la política.
 - **Alternatives**: Phoenix propio en Cloud Run (necesita almacenamiento persistente y

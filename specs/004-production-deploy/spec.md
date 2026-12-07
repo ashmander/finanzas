@@ -177,7 +177,7 @@ cambio de contraseña le permite entrar con la nueva y cierra sus sesiones abier
 
 El dueño duerme tranquilo: hay copias diarias de la base fuera de ella y una restauración
 probada; recibe una alerta si el gasto mensual supera lo previsto; el proveedor de IA tiene un
-tope de gasto; las trazas y los logs de producción siguen siendo consultables por 90 días, sin
+tope de gasto; los logs de producción siguen siendo consultables por 90 días y las trazas por 15 (plan gratis de Phoenix Cloud, ver research R17), sin
 datos sensibles, y la herramienta de trazas no es accesible sin autenticación.
 
 **Why this priority**: no bloquea que los invitados usen la app el primer día, pero sin esto un
@@ -308,7 +308,7 @@ solicitud no reinicia el contador.
   ni se usa para identificar a la persona); derechos del titular (conocer, actualizar,
   rectificar, suprimir, revocar) y cómo ejercerlos con sus plazos (consultas ≤ 10 días hábiles,
   reclamos ≤ 15); encargados que procesan los datos y sus países; retención de logs y trazas
-  (90 días); versión y fecha de vigencia.
+  (logs 90 días, trazas según el plan del proveedor: 15 días); versión y fecha de vigencia.
 - **FR-018**: MUST existir un procedimiento documentado para exportar los datos de un usuario
   (solo los suyos, en un formato legible) y otro para eliminar su cuenta con todos sus datos,
   sesiones y autorización, sin afectar a otros usuarios.
@@ -387,6 +387,7 @@ solicitud no reinicia el contador.
 - Los límites actuales de notas de voz por usuario (3/min, 20/día) se mantienen y, junto con el
   tope de gasto del proveedor, acotan el costo de IA.
 - La herramienta de trazas puede ser un servicio administrado o propio; la decisión se toma en el
-  plan, siempre con autenticación (FR-025) y retención de 90 días.
+  plan, siempre con autenticación (FR-025). Retención: la del plan (Phoenix Cloud gratis: 15
+  días, verificado 2026-12-07); los logs conservan 90 días y el mismo código de referencia.
 - Esto no es asesoría legal; la política se redacta siguiendo el ADR 0005 y se recomienda
   revisarla con un abogado antes de abrir a más usuarios o cobrar.

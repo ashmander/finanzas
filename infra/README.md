@@ -222,7 +222,7 @@ base de producción con el mismo comando, volver a `--max-instances=1` y verific
 ## Diagnóstico
 
 Mismo flujo que en local (README › Depurar un reporte), con Cloud Logging y Phoenix Cloud.
-Logs y trazas se guardan 90 días y no tienen montos, descripciones, nombres de cuenta, emails
+Los logs se guardan 90 días y las trazas 15 (plan gratis de Phoenix Cloud); ninguno tiene montos, descripciones, nombres de cuenta, emails
 ni transcripciones.
 
 - **Con el código** que vio el usuario (`7K3F-9QXA`):

@@ -135,7 +135,7 @@ def _sections(controller: Controller) -> tuple[Section, ...]:
             (
                 "Tus datos de cuenta y financieros se conservan mientras tengas la cuenta; al "
                 "eliminarla se borran.",
-                "Los registros técnicos y las trazas se conservan 90 días. Las copias de "
+                "Los registros técnicos se conservan 90 días y las trazas, 15 días. Las copias de "
                 "seguridad, 35 días.",
             ),
         ),

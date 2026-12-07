@@ -49,7 +49,8 @@ def test_policy_states_rights_deadlines_and_that_voice_is_not_stored(client: Tes
     assert "10 días hábiles" in sections["derechos"]
     assert "15 días hábiles" in sections["derechos"]
     assert "no se guarda" in sections["voz"]
-    assert "90 días" in sections["retencion"]
+    assert "90 días" in sections["retencion"]  # logs
+    assert "15 días" in sections["retencion"]  # traces (Phoenix Cloud free plan)
 
 
 def test_controller_comes_from_settings(
