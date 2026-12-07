@@ -1,0 +1,63 @@
+# Entorno local completo: PostgreSQL + backend + frontend + Arize Phoenix.
+#   docker compose up --build        → http://localhost:5173 (app), http://localhost:6006 (Phoenix)
+# Las keys de IA se leen de backend/.env (no se copia a la imagen). Nunca commitear .env.
+name: finanzas
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: finanzas
+      POSTGRES_PASSWORD: finanzas-local
+      POSTGRES_DB: finanzas
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finanzas -d finanzas"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    ports:
+      - "6006:6006" # UI + OTLP/HTTP en /v1/traces
+    volumes:
+      - phoenix-data:/mnt/data
+    environment:
+      PHOENIX_WORKING_DIR: /mnt/data
+      # Solo local: sin login para la UI ni para recibir trazas.
+      PHOENIX_ENABLE_AUTH: "false"
+
+  backend:
+    build: ./backend
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      # Sobrescriben lo que venga de backend/.env.
+      FINANZAS_ENV: development
+      FINANZAS_DATABASE_URL: postgresql+psycopg://finanzas:finanzas-local@db:5432/finanzas
+      FINANZAS_CORS_ORIGINS: '["http://localhost:5173"]'
+      FINANZAS_COOKIE_SECURE: "false"
+      FINANZAS_OTEL_ENDPOINT: http://phoenix:6006/v1/traces
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      phoenix:
+        condition: service_started
+
+  frontend:
+    build: ./frontend
+    environment:
+      API_PROXY_TARGET: http://backend:8000
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  db-data:
+  phoenix-data:

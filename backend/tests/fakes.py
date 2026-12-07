@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from types import TracebackType
@@ -13,6 +13,7 @@ from finanzas.domain.categories import Category, CategoryKind
 from finanzas.domain.errors import AlreadyVoidedError
 from finanzas.domain.transactions import LedgerPosition, Transaction, TransactionKind, Transfer
 from finanzas.domain.users import Session, User
+from finanzas.domain.voice import Interpretation, InterpretationContext, InterpretedKind
 from finanzas.infrastructure.seed import system_category_rows
 
 
@@ -270,6 +271,68 @@ def _position_key(position: LedgerPosition) -> tuple[date, datetime, UUID]:
     return (position.transaction_date, position.recorded_at, position.id)
 
 
+class FakeSpeechToText:
+    """Returns a programmed transcript (or raises); records every call."""
+
+    def __init__(self, transcript: str = "", *, error: Exception | None = None) -> None:
+        self.transcript = transcript
+        self.error = error
+        self.calls: list[tuple[bytes, str, tuple[str, ...]]] = []
+
+    def transcribe(self, audio: bytes, mime_type: str, hints: Sequence[str]) -> str:
+        self.calls.append((audio, mime_type, tuple(hints)))
+        if self.error is not None:
+            raise self.error
+        return self.transcript
+
+
+def interpretation(
+    kind: InterpretedKind = InterpretedKind.EXPENSE, **fields: str | None
+) -> Interpretation:
+    values: dict[str, str | None] = dict.fromkeys(
+        (
+            "account_ref",
+            "from_account_ref",
+            "to_account_ref",
+            "category_ref",
+            "amount",
+            "date",
+            "description",
+        )
+    )
+    values.update(fields)
+    return Interpretation(kind=kind, **values)
+
+
+class FakeEntryInterpreter:
+    """Returns a programmed Interpretation (or raises); records transcript and context."""
+
+    def __init__(
+        self, result: Interpretation | None = None, *, error: Exception | None = None
+    ) -> None:
+        self.result = result or interpretation(InterpretedKind.UNSUPPORTED)
+        self.error = error
+        self.calls: list[tuple[str, InterpretationContext]] = []
+
+    def interpret(self, transcript: str, context: InterpretationContext) -> Interpretation:
+        self.calls.append((transcript, context))
+        if self.error is not None:
+            raise self.error
+        return self.result
+
+
+@dataclass
+class InMemoryVoiceUsage:
+    counts: dict[tuple[UUID, date], int] = field(default_factory=dict)
+
+    def count(self, user_id: UUID, usage_date: date) -> int:
+        return self.counts.get((user_id, usage_date), 0)
+
+    def increment(self, user_id: UUID, usage_date: date) -> None:
+        key = (user_id, usage_date)
+        self.counts[key] = self.counts.get(key, 0) + 1
+
+
 class FakeUnitOfWork:
     def __init__(self) -> None:
         self.users = InMemoryUsers()
@@ -278,6 +341,7 @@ class FakeUnitOfWork:
         self.transactions = InMemoryTransactions()
         self.accounts = InMemoryAccounts(transactions=self.transactions)
         self.transfers = InMemoryTransfers(transactions=self.transactions)
+        self.voice_usage = InMemoryVoiceUsage()
         self.commits = 0
 
     def __enter__(self) -> FakeUnitOfWork:

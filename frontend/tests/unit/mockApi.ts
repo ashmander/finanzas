@@ -8,6 +8,34 @@ export interface RecordedRequest {
   body: unknown
 }
 
+export interface MultipartFile {
+  filename: string
+  contentType: string
+  size: number
+}
+
+/** Minimal multipart parser (jsdom's Request.formData() rejects its own File objects). */
+function parseMultipart(text: string, contentType: string): Record<string, string | MultipartFile> {
+  const boundary = /boundary=(.+)$/.exec(contentType)?.[1] ?? ''
+  const fields: Record<string, string | MultipartFile> = {}
+  for (const part of text.split(`--${boundary}`)) {
+    const [head = '', ...rest] = part.split('\r\n\r\n')
+    const name = /name="([^"]+)"/.exec(head)?.[1]
+    if (!name) continue
+    const value = rest.join('\r\n\r\n').replace(/\r\n$/, '')
+    const filename = /filename="([^"]*)"/.exec(head)?.[1]
+    fields[name] =
+      filename === undefined
+        ? value
+        : {
+            filename,
+            contentType: /Content-Type: (.+)/i.exec(head)?.[1]?.trim() ?? '',
+            size: value.length,
+          }
+  }
+  return fields
+}
+
 type Handler = (req: RecordedRequest) => Response | Promise<Response>
 
 export function json(body: unknown, status = 200): Response {
@@ -40,13 +68,19 @@ export function mockApi(routes: Record<string, Handler>): RecordedRequest[] {
     vi.fn(async (input: Request) => {
       const url = new URL(input.url)
       const path = url.pathname.replace(/^\/api\/v1/, '')
+      const contentType = input.headers.get('Content-Type') ?? ''
       const text = await input.text()
+      const body = contentType.startsWith('multipart/form-data')
+        ? parseMultipart(text, contentType)
+        : text
+          ? (JSON.parse(text) as unknown)
+          : undefined
       const req: RecordedRequest = {
         method: input.method,
         path,
         query: url.searchParams,
         headers: input.headers,
-        body: text ? (JSON.parse(text) as unknown) : undefined,
+        body,
       }
       calls.push(req)
       const handler = routes[`${req.method} ${path}`]

@@ -4,7 +4,6 @@ import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 import { z } from 'zod'
 
-import { ApiError } from '../../api/client'
 import { Button } from '../../components/Button'
 import { ConfirmAction } from '../../components/ConfirmAction'
 import { fieldAria } from '../../components/fieldAria'
@@ -18,11 +17,15 @@ import type { Account } from '../accounts/api'
 import { useAccounts, useCurrencies } from '../accounts/hooks'
 import { useSession } from '../auth/hooks'
 import { FUTURE_DATE_MESSAGE, voidErrorMessage } from '../transactions/messages'
+import {
+  DESTINATION_REQUIRED_MESSAGE as DESTINATION_REQUIRED,
+  SOURCE_REQUIRED_MESSAGE,
+  transferFieldErrors,
+  type TransferField,
+} from './messages'
 import type { Transfer } from './api'
 import { useCreateTransfer, useVoidTransfer } from './hooks'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
-
-const DESTINATION_REQUIRED = 'Elige la cuenta destino'
 
 interface FormValues {
   from_account_id: string
@@ -31,32 +34,9 @@ interface FormValues {
   transaction_date: string
   description: string
 }
-type Field = keyof FormValues
 
-/** Spanish messages for transfer errors (problem `type` = /problems/{code}). */
-const BY_CODE: Record<string, string> = {
-  same_account_transfer: 'Elige una cuenta distinta al origen',
-  currency_mismatch: 'Las cuentas deben tener la misma moneda',
-  account_archived: 'La cuenta está archivada',
-  future_date: FUTURE_DATE_MESSAGE,
-  invalid_amount: 'Monto inválido',
-  amount_out_of_range: 'El monto máximo es 999.999.999.999,99',
-  not_found: 'No encontrada',
-}
-const FIELDS: readonly string[] = [
-  'from_account_id',
-  'to_account_id',
-  'amount',
-  'transaction_date',
-  'description',
-]
-
-function serverFieldErrors(error: unknown): [Field, string][] {
-  if (!(error instanceof ApiError)) return []
-  const code = error.problem?.type.split('/').pop() ?? ''
-  return Object.entries(error.fieldErrors())
-    .filter(([field]) => FIELDS.includes(field))
-    .map(([field, message]) => [field as Field, BY_CODE[code] ?? message])
+function serverFieldErrors(error: unknown): [TransferField, string][] {
+  return Object.entries(transferFieldErrors(error)) as [TransferField, string][]
 }
 
 export function TransferPage() {
@@ -106,7 +86,7 @@ function TransferForm({ accounts, timezone }: { accounts: Account[]; timezone: s
     () =>
       z
         .object({
-          from_account_id: z.string().min(1, { error: 'Elige la cuenta origen' }),
+          from_account_id: z.string().min(1, { error: SOURCE_REQUIRED_MESSAGE }),
           to_account_id: z.string().min(1, { error: DESTINATION_REQUIRED }),
           amount: z.string(),
           transaction_date: z.iso

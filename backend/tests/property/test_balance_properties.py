@@ -121,7 +121,8 @@ operation = st.one_of(
 
 @settings(max_examples=40, deadline=None, suppress_health_check=list(HealthCheck))
 @given(
-    initial_minor=st.integers(min_value=-(10**12), max_value=10**12),
+    # ±(10**12 - 1) minor units stay within MAX_AMOUNT for every exponent (JPY has 0).
+    initial_minor=st.integers(min_value=-(10**12 - 1), max_value=10**12 - 1),
     currency=st.sampled_from([("COP", 2), ("USD", 2), ("JPY", 0)]),
     ops=st.lists(operation, max_size=60),
 )

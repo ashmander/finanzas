@@ -30,6 +30,12 @@ SENSITIVE_KEYS = frozenset(
         "balance",
         "initial_balance",
         "description",
+        # Voice notes (feature 002, FR-011)
+        "transcript",
+        "text",
+        "prompt",
+        "account_name",
+        "hints",
     }
 )
 REDACTED = "[REDACTED]"

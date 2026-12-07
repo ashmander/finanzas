@@ -17,6 +17,13 @@ from finanzas.domain.categories import Category, CategoryKind
 from finanzas.domain.money import Currency, Money
 from finanzas.domain.transactions import TransactionKind, TransactionView, TransferView
 from finanzas.domain.users import User
+from finanzas.domain.voice import (
+    DESCRIPTION_MAX_LENGTH,
+    VoiceDraft,
+    VoiceDraftKind,
+    VoiceMissingField,
+    VoiceNotice,
+)
 
 CurrencyCode = Annotated[str, Field(pattern=r"^[A-Z]{3}$", examples=["COP"])]
 DecimalString = Annotated[str, Field(pattern=r"^-?\d{1,12}(\.\d{1,4})?$", examples=["25500.00"])]
@@ -335,3 +342,55 @@ class TransferOut(ApiModel):
             description=transfer.description,
             is_voided=view.is_voided,
         )
+
+
+# --- Voice notes (feature 002, specs/002-voice-entries/contracts/openapi.yaml) -------------
+
+
+class VoiceQuotaOut(ApiModel):
+    limit: int
+    used: int = Field(ge=0)
+    remaining: int = Field(ge=0)
+    resets_at: datetime = Field(description="Próxima medianoche en la zona del usuario (UTC)")
+
+
+class VoiceDraftOut(ApiModel):
+    """data-model.md › VoiceDraft.* (never persisted)."""
+
+    kind: VoiceDraftKind | None
+    account_id: UUID | None = None
+    from_account_id: UUID | None = None
+    to_account_id: UUID | None = None
+    amount: str | None = Field(default=None, pattern=r"^\d{1,12}(\.\d{1,4})?$")
+    currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    transaction_date: date
+    description: str | None = Field(default=None, max_length=DESCRIPTION_MAX_LENGTH)
+    category_id: UUID | None = None
+    missing_fields: list[VoiceMissingField]
+    notices: list[VoiceNotice]
+    confirmable: bool
+
+    @classmethod
+    def from_draft(cls, draft: VoiceDraft) -> VoiceDraftOut:
+        return cls(
+            kind=draft.kind,
+            account_id=draft.account_id,
+            from_account_id=draft.from_account_id,
+            to_account_id=draft.to_account_id,
+            amount=draft.amount,
+            currency=draft.currency,
+            transaction_date=draft.transaction_date,
+            description=draft.description,
+            category_id=draft.category_id,
+            missing_fields=list(draft.missing_fields),
+            notices=list(draft.notices),
+            confirmable=draft.confirmable,
+        )
+
+
+class VoiceDraftResultOut(ApiModel):
+    transcript: str = Field(
+        max_length=2000, description="Solo para mostrar; nunca se persiste ni se loguea"
+    )
+    draft: VoiceDraftOut
+    quota: VoiceQuotaOut

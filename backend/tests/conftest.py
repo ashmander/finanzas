@@ -3,10 +3,14 @@
 Integration tests run against in-memory SQLite by default. Tests that request
 `postgres_url` (or are marked `postgres`) use a PostgreSQL container via Testcontainers and
 are skipped locally when Docker is not available; CI always runs them.
+
+Tests never read backend/.env nor FINANZAS_* variables from the shell: a developer's real
+OpenAI key must not change results or spend balance (FR-020, constitution II).
 """
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 
 import pytest
@@ -25,6 +29,14 @@ def create_schema(engine: Engine) -> None:
     Base.metadata.create_all(engine)
     with engine.begin() as conn:
         conn.execute(insert(CategoryModel), system_category_rows())
+
+
+@pytest.fixture(autouse=True)
+def _isolated_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in list(os.environ):
+        if name.startswith("FINANZAS_"):
+            monkeypatch.delenv(name)
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
 
 
 @pytest.fixture

@@ -106,6 +106,55 @@ class SameAccountTransferError(BusinessRuleError):
     title = "Source and destination accounts must differ"
 
 
+# --- voice notes (feature 002, research.md R11) ---------------------------------------------
+
+
+class AudioTooLargeError(BusinessRuleError):
+    code = "audio_too_large"
+    title = "Audio file is too large"
+
+
+class AudioTooLongError(BusinessRuleError):
+    code = "audio_too_long"
+    title = "Audio is too long"
+
+
+class AudioEmptyError(BusinessRuleError):
+    code = "audio_empty"
+    title = "Audio is empty"
+
+
+class AudioUnsupportedError(BusinessRuleError):
+    code = "audio_unsupported"
+    title = "Audio format not supported"
+
+
+class AudioUnintelligibleError(BusinessRuleError):
+    code = "audio_unintelligible"
+    title = "The note could not be understood"
+
+
+class VoiceQuotaExceededError(DomainError):
+    code = "daily_quota_exceeded"
+    title = "Daily voice note limit reached"
+
+    def __init__(self, retry_after_seconds: int) -> None:
+        super().__init__()
+        self.retry_after_seconds = retry_after_seconds
+
+
+class VoiceProviderError(DomainError):
+    """Transcription or interpretation provider failed. Never carries the provider's text."""
+
+    code = "voice_provider_error"
+    title = "Voice service is unavailable, try again or register manually"
+
+
+class VoiceDisabledError(DomainError):
+    code = "voice_disabled"
+    title = "Voice registration is disabled"
+
+
 # --- 409: conflicts ------------------------------------------------------------------------
 
 
@@ -127,6 +176,11 @@ class DuplicateAccountNameError(ConflictError):
 class DuplicateCategoryError(ConflictError):
     code = "duplicate_category"
     title = "A category with this name already exists"
+
+
+class NoActiveAccountsError(ConflictError):
+    code = "no_active_accounts"
+    title = "Create an account before registering by voice"
 
 
 class AlreadyVoidedError(ConflictError):

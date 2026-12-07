@@ -12,11 +12,15 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Match
 
 from finanzas.domain.errors import (
+    AudioTooLargeError,
     AuthenticationError,
     BusinessRuleError,
     ConflictError,
     DomainError,
     NotFoundError,
+    VoiceDisabledError,
+    VoiceProviderError,
+    VoiceQuotaExceededError,
 )
 from finanzas.infrastructure.logging import get_logger
 
@@ -57,6 +61,15 @@ def problem_response(
 
 
 def _status_for(error: DomainError) -> int:
+    # Voice notes (002 research.md R11) first: some subclass the generic families.
+    if isinstance(error, AudioTooLargeError):
+        return 413
+    if isinstance(error, VoiceQuotaExceededError):
+        return 429
+    if isinstance(error, VoiceProviderError):
+        return 502
+    if isinstance(error, VoiceDisabledError):
+        return 503
     if isinstance(error, NotFoundError):
         return 404
     if isinstance(error, ConflictError):
@@ -97,6 +110,11 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(DomainError)
     async def domain_error(request: Request, exc: DomainError) -> JSONResponse:
         errors = [{"field": exc.field, "message": exc.message}] if exc.field else None
+        headers = (
+            {"Retry-After": str(exc.retry_after_seconds)}
+            if isinstance(exc, VoiceQuotaExceededError)
+            else None
+        )
         return problem_response(
             _status_for(exc),
             request=request,
@@ -104,6 +122,7 @@ def install_error_handlers(app: FastAPI) -> None:
             detail=exc.message if exc.message != exc.title else None,
             code=exc.code,
             errors=errors,
+            headers=headers,
         )
 
     @app.exception_handler(RequestValidationError)

@@ -1,8 +1,8 @@
 """Contract tests: the implementation must honour the design contract (constitution IV).
 
 Schemathesis generates requests from specs/001-account-transactions/contracts/openapi.yaml
-and validates status codes, content types and response bodies against it. Only operations
-already implemented are included; every operation of the contract is now included.
+and from the 002 delta (specs/002-voice-entries/contracts/openapi.yaml), and validates status
+codes, content types and response bodies against them. Voice providers are fakes: no network.
 """
 
 from __future__ import annotations
@@ -17,11 +17,12 @@ from fastapi.testclient import TestClient
 from hypothesis import HealthCheck, settings
 from schemathesis.generation.case import Case
 
+from tests.fakes import FakeEntryInterpreter, FakeSpeechToText, interpretation
 from tests.helpers import API, login, register
 
-CONTRACT = Path(__file__).resolve().parents[3] / (
-    "specs/001-account-transactions/contracts/openapi.yaml"
-)
+REPO = Path(__file__).resolve().parents[3]
+CONTRACT = REPO / "specs/001-account-transactions/contracts/openapi.yaml"
+VOICE_CONTRACT = REPO / "specs/002-voice-entries/contracts/openapi.yaml"
 IMPLEMENTED_PATHS = (
     r"^/(health|auth/(register|login|logout)|me|currencies"
     r"|summary|accounts(/\{account_id\}(/(archive|unarchive|balance|transactions))?)?"
@@ -58,5 +59,46 @@ def test_implementation_matches_contract(
         headers={"X-CSRF-Token": session_credentials["csrf"]},
         # Business rules (valid IANA zone, unique email...) legitimately reject some
         # schema-valid payloads with a documented 409/422, so that check does not apply.
+        excluded_checks=[schemathesis.checks.positive_data_acceptance],
+    )
+
+
+@pytest.fixture
+def voice_contract_schema(app: FastAPI) -> Any:
+    app.state.speech_to_text = FakeSpeechToText("pagué 50 mil con la Nu")
+    app.state.entry_interpreter = FakeEntryInterpreter(
+        interpretation(account_ref="a1", amount="50000")
+    )
+    schema = schemathesis.openapi.from_path(VOICE_CONTRACT)
+    schema.app = app
+    return schema
+
+
+@pytest.fixture
+def voice_credentials(client: TestClient, session_credentials: dict[str, Any]) -> dict[str, Any]:
+    response = client.post(
+        f"{API}/accounts",
+        json={"name": "Nu", "type": "savings", "currency": "COP"},
+        headers={"X-CSRF-Token": session_credentials["csrf"]},
+    )
+    assert response.status_code == 201
+    return session_credentials
+
+
+voice_schema = schemathesis.pytest.from_fixture("voice_contract_schema")
+
+
+@voice_schema.parametrize()
+@settings(max_examples=25, deadline=None, suppress_health_check=list(HealthCheck))
+def test_voice_implementation_matches_contract(
+    case: Case[Any], voice_credentials: dict[str, Any]
+) -> None:
+    # A generated case that drops the session cookie checks that 401 is returned: keep it
+    # dropped instead of re-adding the real session.
+    drops_session = case.cookies is not None and "session" not in case.cookies
+    case.call_and_validate(
+        base_url=f"http://testserver{API}",
+        cookies=None if drops_session else voice_credentials["cookies"],
+        headers={"X-CSRF-Token": voice_credentials["csrf"]},
         excluded_checks=[schemathesis.checks.positive_data_acceptance],
     )

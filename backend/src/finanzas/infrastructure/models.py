@@ -18,6 +18,7 @@ from sqlalchemy import (
     Dialect,
     ForeignKey,
     Index,
+    Integer,
     MetaData,
     String,
     TypeDecorator,
@@ -218,3 +219,15 @@ class TransactionModel(Base):
     reverses_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("transactions.id"), unique=True
     )  # UNIQUE: a transaction can be voided only once
+
+
+# data-model.md › voice_note_usage.user_id, voice_note_usage.usage_date, voice_note_usage.count
+class VoiceNoteUsageModel(Base):
+    __tablename__ = "voice_note_usage"
+    __table_args__ = (CheckConstraint("count >= 0", name="count_non_negative"),)
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    usage_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)

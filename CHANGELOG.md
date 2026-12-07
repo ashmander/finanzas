@@ -6,6 +6,36 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+Registro de movimientos por voz ([spec 002](specs/002-voice-entries/spec.md)).
+
+### Added
+
+- **Registro por voz** (página *Voz*): se graba una nota de hasta 15 s y se recibe un
+  **borrador** de gasto, ingreso o transferencia con cuenta, monto, fecha, descripción y
+  categoría propuestos. Nada se registra hasta que el usuario revisa, corrige y **confirma**;
+  la confirmación usa los mismos endpoints que el registro manual.
+- Entiende expresiones coloquiales ("50 lucas", "2 palos", "ayer", "el lunes") y usa solo las
+  cuentas activas y categorías del usuario.
+- **Aclaración**: si falta la cuenta o el monto, el campo queda marcado y no se puede confirmar
+  hasta completarlo; con una sola cuenta activa se propone esa. Avisos cuando la nota no es un
+  movimiento, describe varios, trae fecha futura o un monto no interpretable.
+- **Transferencias por voz** entre cuentas de la misma moneda; aviso si las monedas difieren o
+  el origen y el destino son la misma cuenta.
+- Límites: 3 notas por minuto y 20 por día (día local del usuario), con el contador visible.
+- Proveedor por defecto OpenAI (transcripción + intérprete), intercambiable; con
+  `FINANZAS_*_PROVIDER=disabled` la voz queda apagada y el registro manual sigue igual.
+- Trazas OpenTelemetry opcionales hacia Arize Phoenix (modelo, latencia, tokens; sin textos).
+- `docker compose up --build` levanta PostgreSQL, backend, frontend y Phoenix en local.
+
+### Security
+
+- El audio no se almacena: se transcribe y se descarta, con éxito o error.
+- Transcripciones, montos, descripciones y nombres de cuenta nunca aparecen en logs, trazas ni
+  mensajes de error. Al intérprete solo van la transcripción, la fecha y nombres de cuentas y
+  categorías con referencias cortas (sin IDs ni emails).
+- La transcripción se trata como dato, nunca como instrucciones para el intérprete.
+- Los tests ignoran `backend/.env`: nunca usan una API key real.
+
 ## [0.1.0] - 2026-12-04
 
 Primera versión: registro de transacciones y saldos por cuenta
