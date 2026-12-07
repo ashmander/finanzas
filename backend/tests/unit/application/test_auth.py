@@ -1,9 +1,15 @@
+from collections.abc import Callable
 from datetime import timedelta
 
 import pytest
 
 from finanzas.application.auth import AuthService
-from finanzas.domain.errors import AuthenticationError, DuplicateEmailError, InvalidTimezoneError
+from finanzas.domain.errors import (
+    AuthenticationError,
+    DuplicateEmailError,
+    InvalidTimezoneError,
+    RegistrationClosedError,
+)
 from finanzas.domain.users import DEFAULT_TIMEZONE
 from tests.fakes import FakeClock, FakeHasher, FakeTokens, FakeUnitOfWork
 
@@ -26,6 +32,57 @@ def service(uow: FakeUnitOfWork, clock: FakeClock) -> AuthService:
     return AuthService(
         uow=uow, clock=clock, hasher=FakeHasher(), tokens=FakeTokens(), session_ttl=TTL
     )
+
+
+def invited(*emails: str) -> Callable[[str], bool]:
+    allowed = frozenset(emails)
+    return lambda email: email in allowed
+
+
+class TestRegisterByInvitation:
+    """spec 004 US2, data-model.md › Invitación."""
+
+    def _service(self, uow: FakeUnitOfWork, clock: FakeClock, *emails: str) -> AuthService:
+        return AuthService(
+            uow=uow,
+            clock=clock,
+            hasher=FakeHasher(),
+            tokens=FakeTokens(),
+            session_ttl=TTL,
+            is_invited=invited(*emails),
+        )
+
+    def test_rejects_email_not_invited(self, uow: FakeUnitOfWork, clock: FakeClock) -> None:
+        service = self._service(uow, clock, "ana@example.com")
+
+        with pytest.raises(RegistrationClosedError):
+            service.register("bea@example.com", PASSWORD)
+        assert uow.commits == 0
+
+    def test_not_invited_is_rejected_before_duplicate_check(
+        self, uow: FakeUnitOfWork, clock: FakeClock
+    ) -> None:
+        open_service = AuthService(
+            uow=uow, clock=clock, hasher=FakeHasher(), tokens=FakeTokens(), session_ttl=TTL
+        )
+        open_service.register("bea@example.com", PASSWORD)
+        closed = self._service(uow, clock, "ana@example.com")
+
+        # Same answer whether or not the email has an account: nothing is revealed.
+        with pytest.raises(RegistrationClosedError):
+            closed.register("bea@example.com", PASSWORD)
+
+    def test_invited_email_is_compared_normalized(
+        self, uow: FakeUnitOfWork, clock: FakeClock
+    ) -> None:
+        service = self._service(uow, clock, "ana@example.com")
+
+        user = service.register("  ANA@Example.com ", PASSWORD)
+
+        assert user.email == "ana@example.com"
+
+    def test_without_invitation_list_registration_is_open(self, service: AuthService) -> None:
+        assert service.register("anyone@example.com", PASSWORD).email == "anyone@example.com"
 
 
 class TestRegister:

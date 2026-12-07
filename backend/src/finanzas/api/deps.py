@@ -51,8 +51,16 @@ ClockDep = Annotated[Clock, Depends(get_clock)]
 
 
 def get_auth_service(uow: UowDep, clock: ClockDep, settings: SettingsDep) -> AuthService:
+    # data-model.md › Invitación: an empty list means open registration (never in production,
+    # where Settings refuses to start without it).
+    invited = settings.invited_emails
     return AuthService(
-        uow=uow, clock=clock, hasher=_hasher, tokens=_tokens, session_ttl=settings.session_ttl
+        uow=uow,
+        clock=clock,
+        hasher=_hasher,
+        tokens=_tokens,
+        session_ttl=settings.session_ttl,
+        is_invited=invited.__contains__ if invited else None,
     )
 
 

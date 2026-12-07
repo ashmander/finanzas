@@ -80,6 +80,20 @@ Las instancias leen la versión `latest` al arrancar: tras cambiar un secreto, f
 revisión nueva con `gcloud run services update finanzas --region=us-east1 --update-labels=rev=$(date +%s)`
 (o esperar al próximo arranque en frío).
 
+### Invitados
+
+Solo los emails de `finanzas-invited-emails` pueden registrarse (spec 004 US2); quitar uno no
+afecta a una cuenta ya creada. Para agregar o quitar:
+
+```bash
+gcloud secrets versions access latest --secret=finanzas-invited-emails   # lista actual
+add_secret finanzas-invited-emails                                       # lista nueva completa
+gcloud run services update finanzas --region=us-east1 --update-labels=rev=$(date +%s)
+```
+
+Luego destruir la versión anterior (Rotación). Un email fuera de la lista ve "El registro es
+solo por invitación"; el email rechazado no queda en logs ni trazas.
+
 ### Rotación
 
 Secret Manager regala 6 versiones activas por cuenta de facturación (habilitadas **o**

@@ -18,6 +18,7 @@ from finanzas.domain.errors import (
     ConflictError,
     DomainError,
     NotFoundError,
+    RegistrationClosedError,
     VoiceDisabledError,
     VoiceProviderError,
     VoiceQuotaExceededError,
@@ -82,6 +83,8 @@ def _status_for(error: DomainError) -> int:
         return 502
     if isinstance(error, VoiceDisabledError):
         return 503
+    if isinstance(error, RegistrationClosedError):
+        return 403
     if isinstance(error, NotFoundError):
         return 404
     if isinstance(error, ConflictError):

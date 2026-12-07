@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
 
-from finanzas.domain.errors import AuthenticationError, DuplicateEmailError
+from finanzas.domain.errors import (
+    AuthenticationError,
+    DuplicateEmailError,
+    RegistrationClosedError,
+)
 from finanzas.domain.ids import new_id
 from finanzas.domain.ports import Clock, PasswordHasher, TokenService, UnitOfWork
 from finanzas.domain.users import Session, User, normalize_email, validate_timezone
@@ -31,8 +36,11 @@ class AuthService:
         hasher: PasswordHasher,
         tokens: TokenService,
         session_ttl: timedelta,
+        is_invited: Callable[[str], bool] | None = None,
     ) -> None:
         self._uow = uow
+        # None = open registration (development/test without an invitation list).
+        self._is_invited = is_invited
         self._clock = clock
         self._hasher = hasher
         self._tokens = tokens
@@ -41,6 +49,9 @@ class AuthService:
 
     def register(self, email: str, password: str, timezone: str | None = None) -> User:
         normalized = normalize_email(email)
+        # Before looking for duplicates: the answer must not reveal whether the email exists.
+        if self._is_invited is not None and not self._is_invited(normalized):
+            raise RegistrationClosedError
         tz = validate_timezone(timezone)
         with self._uow as uow:
             if uow.users.get_by_email(normalized) is not None:

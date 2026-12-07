@@ -191,6 +191,14 @@ class AlreadyVoidedError(ConflictError):
 # --- 404 / 401 -----------------------------------------------------------------------------
 
 
+class RegistrationClosedError(DomainError):
+    """The email is not on the invitation list (spec 004 FR-008). Says nothing about whether
+    an account with that email exists."""
+
+    code = "registration_invite_only"
+    title = "Registration is by invitation only"
+
+
 class NotFoundError(DomainError):
     """Also used for resources owned by another user, so existence is never revealed."""
 

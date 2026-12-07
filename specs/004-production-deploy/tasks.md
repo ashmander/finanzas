@@ -97,16 +97,16 @@ separado.
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T025 [P] [US2] Tests unitarios en backend/tests/unit/application/test_auth.py (ampliar): con `is_invited` que rechaza → `RegistrationClosedError` sin tocar el repositorio (no consulta duplicados); invitado con mayúsculas/espacios → se registra; sin `is_invited` (None) → registro abierto como hoy (data-model.md › Invitación). Ver fallar
-- [ ] T026 [P] [US2] Tests en backend/tests/integration/api/test_register_invite_consent.py (nuevo; parte invitación): lista configurada + email no invitado → 403 Problem `code=registration_invite_only` con título "El registro es solo por invitación" y sin fila en `users`; no invitado que ya existe → también 403 (no 409); invitado duplicado → 409 `duplicate_email`; el email no aparece en logs ni spans (reusar helper de centinelas de 003). Ver fallar
+- [X] T025 [P] [US2] Tests unitarios en backend/tests/unit/application/test_auth.py (ampliar): con `is_invited` que rechaza → `RegistrationClosedError` sin tocar el repositorio (no consulta duplicados); invitado con mayúsculas/espacios → se registra; sin `is_invited` (None) → registro abierto como hoy (data-model.md › Invitación). Ver fallar
+- [X] T026 [P] [US2] Tests en backend/tests/integration/api/test_register_invite_consent.py (nuevo; parte invitación): lista configurada + email no invitado → 403 Problem `code=registration_invite_only` con título "El registro es solo por invitación" y sin fila en `users`; no invitado que ya existe → también 403 (no 409); invitado duplicado → 409 `duplicate_email`; el email no aparece en logs ni spans (reusar helper de centinelas de 003). Ver fallar
 
 ### Implementation for User Story 2
 
-- [ ] T027 [US2] Agregar `RegistrationClosedError(DomainError)` en backend/src/finanzas/domain/errors.py y su mapeo a 403 `registration_invite_only` en backend/src/finanzas/api/errors.py
-- [ ] T028 [US2] En backend/src/finanzas/application/auth.py: `AuthService` recibe `is_invited: Callable[[str], bool] | None`; `register` lo consulta con el email normalizado antes de buscar duplicados; T025 en verde
-- [ ] T029 [US2] En backend/src/finanzas/api/deps.py construir `is_invited` desde `settings.invited_emails` según la regla de data-model.md › Invitación (None si vacía fuera de producción); T026 (parte invitación) en verde
-- [ ] T030 [P] [US2] En frontend/src/features/auth/RegisterPage.tsx mostrar "El registro es solo por invitación" ante 403 `registration_invite_only`; test en frontend/tests/unit/auth.test.tsx (ampliar)
-- [ ] T031 [US2] Documentar en infra/README.md › Secretos cómo agregar/quitar invitados (nueva versión de `FINANZAS_INVITED_EMAILS` + `gcloud run services update finanzas --update-secrets` + destruir versión anterior) (research.md › R11)
+- [X] T027 [US2] Agregar `RegistrationClosedError(DomainError)` en backend/src/finanzas/domain/errors.py y su mapeo a 403 `registration_invite_only` en backend/src/finanzas/api/errors.py
+- [X] T028 [US2] En backend/src/finanzas/application/auth.py: `AuthService` recibe `is_invited: Callable[[str], bool] | None`; `register` lo consulta con el email normalizado antes de buscar duplicados; T025 en verde
+- [X] T029 [US2] En backend/src/finanzas/api/deps.py construir `is_invited` desde `settings.invited_emails` según la regla de data-model.md › Invitación (None si vacía fuera de producción); T026 (parte invitación) en verde
+- [X] T030 [P] [US2] En frontend/src/features/auth/RegisterPage.tsx mostrar "El registro es solo por invitación" ante 403 `registration_invite_only`; test en frontend/tests/unit/auth.test.tsx (ampliar)
+- [X] T031 [US2] Documentar en infra/README.md › Secretos cómo agregar/quitar invitados (nueva versión de `FINANZAS_INVITED_EMAILS` + `gcloud run services update finanzas --update-secrets` + destruir versión anterior) (research.md › R11)
 
 **Checkpoint**: registro cerrado probado localmente.
 

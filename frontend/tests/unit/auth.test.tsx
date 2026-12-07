@@ -142,6 +142,26 @@ describe('register', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Ya existe una cuenta con ese email')
   })
+
+  it('explains that registration is by invitation only (spec 004 US2)', async () => {
+    mockApi({
+      'GET /me': () => problem(401, 'Authentication required'),
+      'POST /auth/register': () =>
+        problem(
+          403,
+          'Registration is by invitation only',
+          undefined,
+          '/problems/registration_invite_only',
+        ),
+    })
+    const { user } = renderApp('/register')
+
+    await user.type(await screen.findByLabelText('Email'), 'outsider@example.com')
+    await user.type(screen.getByLabelText('Contraseña'), PASSWORD)
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('El registro es solo por invitación')
+  })
 })
 
 describe('logout', () => {

@@ -24,6 +24,8 @@ type RegisterForm = z.infer<typeof schema>
 
 function registerErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
+    if (error.problem?.type === '/problems/registration_invite_only')
+      return 'El registro es solo por invitación'
     if (error.status === 409) return 'Ya existe una cuenta con ese email'
     if (error.status === 422) return 'Revisa los datos ingresados'
     if (error.status === 429) return 'Demasiados intentos. Espera un minuto e inténtalo de nuevo.'

@@ -6,13 +6,20 @@ API = "/api/v1"
 DEFAULT_PASSWORD = "correct horse battery"
 
 
+def registration_body(
+    email: str = "ana@example.com", password: str = DEFAULT_PASSWORD
+) -> dict[str, str]:
+    """Body of POST /auth/register (kept in one place: spec 004 adds the policy version)."""
+    return {"email": email, "password": password}
+
+
 def register(
     client: TestClient,
     email: str = "ana@example.com",
     password: str = DEFAULT_PASSWORD,
     timezone: str | None = None,
 ) -> dict[str, object]:
-    body: dict[str, str] = {"email": email, "password": password}
+    body = registration_body(email, password)
     if timezone is not None:
         body["timezone"] = timezone
     response = client.post(f"{API}/auth/register", json=body)
