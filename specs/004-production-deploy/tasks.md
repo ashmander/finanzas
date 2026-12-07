@@ -11,7 +11,7 @@ description: "Task list for feature 004-production-deploy"
 
 **Tests**: INCLUIDOS y obligatorios para el código de la app. La constitución (Principio II,
 Test-First) exige escribir cada test y verlo fallar antes de implementar. Lo que vive en la nube
-(Terraform, Cloud Run, Neon, Phoenix Cloud) no se prueba en CI: CI corre `terraform fmt`/`validate`
+(Terraform, Cloud Run, Neon, Arize AX) no se prueba en CI: CI corre `terraform fmt`/`validate`
 y el resto se valida a mano con los escenarios V1–V14 de [quickstart.md](./quickstart.md).
 
 **Organization**: tareas agrupadas por historia de usuario; cada historia se puede probar por

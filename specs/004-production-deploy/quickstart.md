@@ -10,7 +10,7 @@ implementación); aquí van los escenarios y lo esperado.
 
 - Proyecto GCP con facturación, `gcloud` y `terraform` (≥ 1.9) instalados y autenticados.
 - Proyecto Neon (free, Postgres 17, `aws-us-east-1`) con base `finanzas`; URL *pooled*.
-- Proyecto Phoenix Cloud con API key; proyecto OpenAI de producción con key propia y límite
+- Cuenta Arize AX (Free) con Space ID y API key; proyecto OpenAI de producción con key propia y límite
   mensual.
 - DPA aceptados: Google Cloud, Neon, OpenAI, Arize (checklist en `infra/README.md`).
 
@@ -38,8 +38,8 @@ implementación); aquí van los escenarios y lo esperado.
 | V8 | Uso real (SC-001, SC-002) | Los 3 usuarios, desde celular: registro/login, gasto escrito y por voz; abrir tras ≥ 30 min sin uso | Todo en el primer intento; carga en frío < 10 s, en caliente < 2 s |
 | V9 | Copia y restauración (US6) | Ejecutar `finanzas-backup` a mano; restaurar el archivo en una *branch* vacía de Neon; comparar saldos | Archivo nuevo en el bucket; saldos idénticos; < 30 min |
 | V10 | Falla de copia | Ejecutar el job con URL inválida (override de env en la ejecución) | Email de alerta al dueño |
-| V11 | Diagnóstico (SC-009) | Provocar un error (p. ej. transferir desde cuenta archivada), copiar el código | Encontrado en Cloud Logging (`jsonPayload.ref`) y en Phoenix Cloud en < 5 min, sin datos sensibles |
-| V12 | Phoenix protegido (FR-025) | Abrir el proyecto sin sesión; enviar OTLP sin API key | Rechazado |
+| V11 | Diagnóstico (SC-009) | Provocar un error (p. ej. transferir desde cuenta archivada), copiar el código | Encontrado en Cloud Logging (`jsonPayload.ref`) y en Arize AX en < 5 min, sin datos sensibles |
+| V12 | Trazas protegidas (FR-025) | Abrir el proyecto de Arize AX sin sesión; enviar OTLP sin headers | Rechazado |
 | V13 | Derechos del titular (US5) | Con un usuario de prueba: `ops users export`, `reset-password`, `delete` | Export solo con sus datos; login con la temporal y sesiones previas cerradas; borrado sin afectar a otros (saldos del resto iguales) |
 | V14 | Costos | Revisar presupuesto y límite de OpenAI | Alertas al 50/90/100 % de USD 5; límite de OpenAI activo |
 

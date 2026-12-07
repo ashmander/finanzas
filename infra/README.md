@@ -1,7 +1,7 @@
 # Infraestructura de producción
 
 GCP (Cloud Run, Artifact Registry, Secret Manager, Cloud Build, Scheduler, Monitoring, Logging),
-Neon Postgres y Phoenix Cloud. Decisiones: [ADR 0004](../docs/adr/0004-cloud-gcp.md) y
+Neon Postgres y Arize AX (trazas). Decisiones: [ADR 0004](../docs/adr/0004-cloud-gcp.md) y
 [specs/004-production-deploy/research.md](../specs/004-production-deploy/research.md).
 
 Terraform gestiona solo los recursos de GCP. Los **valores** de los secretos, Neon y Phoenix
@@ -50,8 +50,10 @@ El primer `apply` deja el servicio con una imagen de ejemplo; la app real llega 
 
 - **Neon**: proyecto free, Postgres 17, región `AWS us-east-1`, base `finanzas`. Copiar la URL
   **pooled** y convertirla a `postgresql+psycopg://USER:PASS@ep-…-pooler.us-east-1.aws.neon.tech/finanzas?sslmode=require`.
-- **Phoenix Cloud**: crear espacio y API key; `otel_endpoint` en `terraform.tfvars` y la key en
-  `FINANZAS_OTEL_HEADERS`.
+- **Arize AX** (Phoenix Cloud cerró): cuenta Free en https://app.arize.com, *Settings › Space
+  API keys*. `otel_endpoint = "https://otlp.arize.com/v1/traces"` en `terraform.tfvars`; el
+  Space ID y la API key van en el secreto `finanzas-otel-headers`. Las trazas llegan al
+  proyecto `finanzas`.
 - **OpenAI**: proyecto **solo de producción**, key propia y límite mensual (Costos).
 
 ## Secretos
@@ -65,7 +67,7 @@ shell: `read -rs` los pide sin mostrarlos ni guardarlos.
 | `finanzas-openai-api-key` | key del proyecto de producción de OpenAI |
 | `finanzas-voice-note-secret` | aleatorio de 64 hex (`openssl rand -hex 32`) |
 | `finanzas-invited-emails` | lista JSON, **incluido el dueño**: `["dueno@…","ana@…","bea@…"]` |
-| `finanzas-otel-headers` | header de Phoenix Cloud (`api_key=…`); sin Phoenix: `x-unused=1` (Cloud Run exige una versión) |
+| `finanzas-otel-headers` | `arize-space-id=<SPACE_ID>,arize-api-key=<API_KEY>`; sin trazas: `x-unused=1` (Cloud Run exige una versión) |
 
 ```bash
 add_secret() { read -rs -p "$1: " v; echo; printf '%s' "$v" | gcloud secrets versions add "$1" --data-file=-; unset v; }
@@ -221,8 +223,8 @@ base de producción con el mismo comando, volver a `--max-instances=1` y verific
 
 ## Diagnóstico
 
-Mismo flujo que en local (README › Depurar un reporte), con Cloud Logging y Phoenix Cloud.
-Los logs se guardan 90 días y las trazas 15 (plan gratis de Phoenix Cloud); ninguno tiene montos, descripciones, nombres de cuenta, emails
+Mismo flujo que en local (README › Depurar un reporte), con Cloud Logging y Arize AX.
+Los logs se guardan 90 días y las trazas 15 (plan Free de Arize AX); ninguno tiene montos, descripciones, nombres de cuenta, emails
 ni transcripciones.
 
 - **Con el código** que vio el usuario (`7K3F-9QXA`):
@@ -231,7 +233,7 @@ ni transcripciones.
   gcloud logging read 'jsonPayload.ref="7K3F-9QXA"' --freshness=30d --format=json
   ```
 
-  En Phoenix Cloud: filtrar spans por `attributes['request']['ref'] == '7K3F-9QXA'`.
+  En Arize AX (proyecto `finanzas` › Tracing): filtrar por el atributo `request.ref = 7K3F-9QXA`.
 - **Sin código**: obtener el id interno del usuario en la consola SQL de Neon
   (`select id from users where email = '…';`) y filtrar por usuario y hora:
 
@@ -240,6 +242,9 @@ ni transcripciones.
     --format='table(timestamp, jsonPayload.operation, jsonPayload.outcome, jsonPayload.error_code, jsonPayload.ref)'
   ```
 
+- **Reporte de deriva de voz** (`backend/evals/voice/drift_report.py`): usa el cliente de
+  Phoenix y no lee Arize AX; en producción la deriva se revisa en la UI de AX hasta la spec de
+  observabilidad independiente del proveedor (docs/roadmap.md).
 - Errores inesperados: `gcloud logging read 'severity>=ERROR' --freshness=1d`.
 
 ## Costos
@@ -263,6 +268,6 @@ Antes de invitar a terceros (ADR 0005, transmisión internacional), aceptar y gu
 | Google Cloud | Console › IAM › *Legal and compliance* › Cloud Data Processing Addendum | ☐ |
 | Neon | Términos del servicio y DPA (sitio de Neon › Legal) | ☐ |
 | OpenAI | Platform › Settings › *Data controls* / DPA | ☐ |
-| Arize (Phoenix Cloud) | Términos y DPA de Arize | ☐ |
+| Arize AX | Términos y DPA de Arize | ☐ |
 
 Verificar también que EE.UU. sigue en la lista de países adecuados de la SIC.

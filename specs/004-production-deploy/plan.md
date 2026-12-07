@@ -29,7 +29,7 @@ Operación:
 - Copias diarias con un job, un scheduler y un bucket con retención de 35 días, más una alerta
   si fallan.
 - Logs en Cloud Logging con retención de 90 días.
-- Trazas en Phoenix Cloud con API key.
+- Trazas en Arize AX (Phoenix Cloud cerró) con Space ID y API key.
 - Presupuesto con alertas y tope de gasto en OpenAI.
 
 Detalle y alternativas en [research.md](./research.md).
@@ -118,7 +118,7 @@ Riesgos aceptados:
 - R10: el número de hops confiables depende de la topología. Si se agrega un balanceador hay
   que cambiar `TRUSTED_PROXY_HOPS`; se verifica en V7.
 - R17: Cloud Run limita la CPU fuera de las requests, así que algún span puede llegar tarde y
-  no se pierden datos de negocio. La retención del free tier de Phoenix Cloud se confirma antes
+  no se pierden datos de negocio. La retención del plan Free de Arize AX (15 días) quedó confirmada antes
   del deploy.
 - R11: cambiar la lista de invitados requiere una nueva revisión o un arranque en frío.
 

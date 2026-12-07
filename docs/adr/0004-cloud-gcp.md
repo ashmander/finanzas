@@ -1,7 +1,7 @@
 # ADR 0004: Despliegue en GCP serverless con Neon y OpenAI
 
 - **Estado**: Aceptado. Implementado en la feature 004: región `us-east1` (GCP) con Neon en
-  `aws-us-east-1` y Phoenix Cloud; detalle en [ADR 0006](0006-infra-como-codigo-y-servicio-unico.md)
+  `aws-us-east-1` y trazas en Arize AX (Phoenix Cloud cerró); detalle en [ADR 0006](0006-infra-como-codigo-y-servicio-unico.md)
 - **Fecha**: 2026-12-04
 - **Feature**: [002-voice-entries](../../specs/) (registro por voz)
 

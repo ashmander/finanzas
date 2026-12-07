@@ -42,7 +42,7 @@ Fuente única en `backend/src/finanzas/application/data_policy.py`:
 | `effective_date` | fecha de vigencia |
 | `controller` | `{name, contact}` desde `FINANZAS_DATA_CONTROLLER_NAME` / `_CONTACT` |
 | `sections[]` | `{id, title, paragraphs[]}`; ids obligatorios: `responsable`, `finalidades`, `datos`, `voz`, `derechos`, `encargados`, `retencion`, `seguridad`, `cambios` |
-| `processors[]` | `{name, purpose, country}`: Google Cloud, Neon, OpenAI, Arize (Phoenix) |
+| `processors[]` | `{name, purpose, country}`: Google Cloud, Neon, OpenAI, Arize AX |
 
 - Test: la política contiene todas las secciones exigidas (FR-017) y los 4 encargados.
 - Cambiar el texto sin cambiar `version` está permitido solo para correcciones de redacción;
@@ -57,7 +57,7 @@ Fuente única en `backend/src/finanzas/application/data_policy.py`:
 | `FINANZAS_STATIC_DIR` | vacío (no sirve SPA) | `/app/static` |
 | `FINANZAS_DATA_CONTROLLER_NAME` | `"Responsable (desarrollo)"` | Obligatoria |
 | `FINANZAS_DATA_CONTROLLER_CONTACT` | `"contacto@example.invalid"` | Obligatoria |
-| `FINANZAS_OTEL_HEADERS` | vacío | Secreto (API key de Phoenix Cloud) |
+| `FINANZAS_OTEL_HEADERS` | vacío | Secreto (`arize-space-id=…,arize-api-key=…` de Arize AX) |
 
 Validación en producción: [research R9](./research.md#r9-validación-de-configuración-al-arrancar-fr-011fr-013).
 

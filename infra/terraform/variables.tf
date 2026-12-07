@@ -52,7 +52,7 @@ variable "budget_amount_usd" {
 }
 
 variable "otel_endpoint" {
-  description = "OTLP/HTTP traces endpoint (Phoenix Cloud). Null = tracing off. Its API key goes in the FINANZAS_OTEL_HEADERS secret."
+  description = "OTLP/HTTP traces endpoint (Arize AX: https://otlp.arize.com/v1/traces). Null = tracing off. Space ID and API key go in the FINANZAS_OTEL_HEADERS secret."
   type        = string
   default     = null
 }

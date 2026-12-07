@@ -54,7 +54,7 @@ PROCESSORS = (
     Processor("Neon", "Base de datos", "Estados Unidos"),
     Processor("OpenAI", "Transcripción e interpretación de las notas de voz", "Estados Unidos"),
     Processor(
-        "Arize (Phoenix Cloud)",
+        "Arize AX",
         "Trazas técnicas para diagnosticar errores, sin datos financieros",
         "Estados Unidos",
     ),

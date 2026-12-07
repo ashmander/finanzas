@@ -16,7 +16,7 @@ de sesión usa `SameSite=Lax` (ADR 0003). Hay un solo dueño y operador.
 - **Terraform en `infra/terraform/` de este repo**, no en un repo aparte. Un cambio de
   configuración (secreto, variable) toca app e infra a la vez: un solo PR y un solo review.
   Terraform gestiona solo GCP. Los valores de los secretos se cargan con `gcloud` y nunca
-  llegan al estado. Neon y Phoenix Cloud se crean a mano. El estado vive en un bucket GCS con
+  llegan al estado. Neon y Arize AX se crean a mano. El estado vive en un bucket GCS con
   versionado.
 - **Un solo servicio Cloud Run** sirve la API y la SPA compilada desde la misma imagen
   (`Dockerfile` en la raíz). Así comparten origen sin balanceador. Configuración:
@@ -25,7 +25,8 @@ de sesión usa `SameSite=Lax` (ADR 0003). Hay un solo dueño y operador.
   revisión. Si falla, no se despliega y la versión anterior sigue atendiendo.
 - **Copias diarias** con un job, Cloud Scheduler y un bucket con retención de 35 días, más una
   alerta si una copia falla.
-- **Trazas en Phoenix Cloud** autenticadas con un header OTLP secreto.
+- **Trazas en Arize AX** (Phoenix Cloud cerró), plan Free (25k spans/mes, 15 días),
+  autenticadas con headers OTLP secretos. En local sigue Phoenix en Docker.
 
 ## Alternativas descartadas
 

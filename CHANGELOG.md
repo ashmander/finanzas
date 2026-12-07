@@ -26,7 +26,7 @@ y despliegue a producción para usuarios invitados
 - Comandos de operador para los derechos del titular: exportar datos, eliminar la cuenta,
   contraseña temporal (`python -m finanzas.ops.users`).
 - Copias diarias de la base con alerta si fallan, logs con 90 días de retención, trazas en
-  Phoenix Cloud (15 días, plan gratis) y alerta de
+  Arize AX (15 días, plan Free; Phoenix Cloud cerró) y alerta de
   presupuesto.
 
 ### Changed (004)

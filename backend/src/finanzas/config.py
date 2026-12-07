@@ -62,7 +62,7 @@ class Settings(BaseSettings):
     # Data controller shown in the data policy (Ley 1581); real values only in production.
     data_controller_name: str = _DEV_CONTROLLER_NAME
     data_controller_contact: str = _DEV_CONTROLLER_CONTACT
-    # OTLP exporter headers, e.g. Phoenix Cloud API key ("api_key=...").
+    # OTLP exporter headers, e.g. Arize AX ("arize-space-id=...,arize-api-key=...").
     otel_headers: SecretStr | None = None
 
     @field_validator("invited_emails", mode="before")

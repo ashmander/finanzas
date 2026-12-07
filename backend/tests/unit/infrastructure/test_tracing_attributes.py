@@ -270,7 +270,7 @@ def recording_exporter(monkeypatch: pytest.MonkeyPatch) -> Iterator[type[_Record
 def test_otlp_headers_are_parsed_for_the_exporter(
     recording_exporter: type[_RecordingExporter],
 ) -> None:
-    """spec 004 research R17: Phoenix Cloud authenticates traces with a header."""
+    """spec 004 research R17: Arize AX authenticates traces with headers."""
     tracing.setup_tracing("https://phoenix.example/v1/traces", "api_key=abc%3D123, x-team = fin")
 
     (exporter,) = recording_exporter.instances
@@ -297,3 +297,15 @@ def test_shutdown_without_tracing_is_a_no_op() -> None:
     tracing.use_provider(None)
 
     tracing.shutdown_tracing()
+
+
+def test_traces_carry_the_arize_project_name(
+    recording_exporter: type[_RecordingExporter],
+) -> None:
+    """Arize AX groups traces by the `openinference.project.name` resource attribute."""
+    tracing.setup_tracing("https://otlp.arize.com/v1/traces", None)
+
+    provider = tracing._provider
+    assert isinstance(provider, TracerProvider)
+    assert provider.resource.attributes["openinference.project.name"] == "finanzas"
+    assert provider.resource.attributes["service.name"] == "finanzas"

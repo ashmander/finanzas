@@ -5,7 +5,8 @@ una feature, sus ítems pasan a `specs/NNN-*/spec.md` y se quitan de aquí.
 
 ## Observabilidad independiente del proveedor (acordado 2026-12-07)
 
-Hoy las trazas usan Phoenix Cloud. El **transporte ya es estándar**: OTLP, endpoint y headers
+Hoy las trazas van a Arize AX (Phoenix Cloud cerró en 2026) y en local a Phoenix. El
+**transporte ya es estándar**: OTLP, endpoint y headers
 por configuración. Lo acoplado es la **semántica** y las **herramientas**.
 
 Objetivo: poder cambiar de proveedor (LangSmith, Langfuse, Grafana Tempo, Phoenix propio)
@@ -26,5 +27,7 @@ Alcance:
 - **Prueba de humo** contra un segundo proveedor para validar el cambio. La política de datos
   lista al encargado de trazas: cambiar de proveedor sube su versión.
 
-Fuera de alcance: cambiar de proveedor ahora. Phoenix Cloud sigue siendo el elegido
+Fuera de alcance: cambiar de proveedor ahora. Arize AX sigue siendo el elegido
 (research 004 › R17).
+
+Urgencia: el reporte de deriva hoy **no funciona en producción** (lee Phoenix, no AX).

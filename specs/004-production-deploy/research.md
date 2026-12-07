@@ -23,7 +23,7 @@ tasks) los confirma antes del primer `apply`.
     valores se cargan con `gcloud secrets versions add` (nunca en el estado ni en `tfvars`).
   - **Imagen desplegada**: el servicio y los jobs declaran `lifecycle { ignore_changes = [image] }`
     (y anotaciones de cliente); la imagen la cambia `infra/deploy.sh`.
-  - **Neon y Phoenix Cloud**: se crean a mano (free tier, un proyecto cada uno) y se documentan;
+  - **Neon y Arize AX**: se crean a mano (free tier, un proyecto cada uno) y se documentan;
     solo su URL/credencial entra a Secret Manager.
 - **Rationale**: secretos fuera del estado (constitución V); deploy y Terraform no se pisan.
   El provider de Neon disponible es de la comunidad: no compensa para un solo proyecto.
@@ -229,7 +229,16 @@ tasks) los confirma antes del primer `apply`.
   `jsonPayload.ref="7K3F-9QXA"` o `jsonPayload.user_id="…" AND jsonPayload.event="request"`.
 - **Rationale**: misma redacción de 003 (código igual); costo de retención extra despreciable.
 
-## R17. Trazas: Phoenix Cloud
+## R17. Trazas: Arize AX (Phoenix Cloud cerró)
+
+- **Actualización 2026-12-07**: `app.phoenix.arize.com` muestra "Phoenix Cloud is now closed" y
+  redirige a Arize AX. Se usa **Arize AX Free** (cuenta creada): OTLP/HTTP a
+  `https://otlp.arize.com/v1/traces`, headers `arize-space-id` y `arize-api-key` (en
+  `FINANZAS_OTEL_HEADERS`), proyecto por el atributo de recurso
+  `openinference.project.name=finanzas`. Las convenciones OpenInference de la 003 se
+  mantienen (AX las entiende). Pérdida: `drift_report.py` usa el cliente de Phoenix y no lee AX
+  (docs/roadmap.md › Observabilidad independiente del proveedor). Local sigue con Phoenix en
+  Docker. Lo de abajo es la decisión original.
 
 - **Decision**: Phoenix Cloud (Arize, EE.UU.) con autenticación por API key en el header OTLP
   (`FINANZAS_OTEL_HEADERS`, secreto, pasado al `OTLPSpanExporter(headers=…)`). Exportación
@@ -256,5 +265,5 @@ tasks) los confirma antes del primer `apply`.
 ## R19. Phoenix, OpenAI, GCP y Neon como encargados (política)
 
 - **Decision**: la política lista: Google Cloud (EE.UU.), Neon (AWS EE.UU.), OpenAI (EE.UU.),
-  Arize/Phoenix Cloud (EE.UU.). Aceptar los DPA de cada uno antes del despliegue (tarea manual
+  Arize AX (EE.UU.). Aceptar los DPA de cada uno antes del despliegue (tarea manual
   con checklist). EE.UU. figura como país adecuado para la SIC (verificar lista vigente).

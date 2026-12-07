@@ -130,11 +130,16 @@ def parse_otlp_headers(raw: str | None) -> dict[str, str] | None:
 def setup_tracing(endpoint: str | None, headers: str | None = None) -> None:
     """Export to Phoenix over OTLP/HTTP when an endpoint is configured; otherwise no-op.
 
-    `headers` authenticates against Phoenix Cloud (FINANZAS_OTEL_HEADERS, a secret).
+    `headers` authenticates against Arize AX (FINANZAS_OTEL_HEADERS, a secret:
+    `arize-space-id=...,arize-api-key=...`).
     """
     if not endpoint:
         return
-    provider = TracerProvider(resource=Resource.create({"service.name": "finanzas"}))
+    # Arize AX groups traces by project (openinference.project.name); Phoenix ignores it.
+    resource = Resource.create(
+        {"service.name": "finanzas", "openinference.project.name": "finanzas"}
+    )
+    provider = TracerProvider(resource=resource)
     exporter = OTLPSpanExporter(endpoint=endpoint, headers=parse_otlp_headers(headers))
     provider.add_span_processor(
         BatchSpanProcessor(exporter, schedule_delay_millis=EXPORT_DELAY_MILLIS)
