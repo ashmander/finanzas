@@ -55,7 +55,8 @@ def test_policy_states_rights_deadlines_and_that_voice_is_not_stored(client: Tes
 
 def test_policy_is_truthful_about_which_processors_have_an_agreement(client: TestClient) -> None:
     """Spec 004 T075: Arize AX has no data processing agreement; its transmission rests on the
-    holder's authorization and it only receives technical data that does not identify the user."""
+    holder's authorization. The policy lists what Arize receives (technical data, no user id)
+    and says the per-request reference is pseudonymous."""
     policy = client.get(f"{API}/legal/data-policy").json()
     sections = {s["id"]: " ".join(s["paragraphs"]) for s in policy["sections"]}
     encargados = sections["encargados"]
@@ -65,7 +66,9 @@ def test_policy_is_truthful_about_which_processors_have_an_agreement(client: Tes
     assert "acuerdos de tratamiento de datos" in encargados
     assert "Arize AX no tiene un acuerdo de tratamiento de datos" in encargados
     assert "autorización" in encargados
-    assert "sin datos que te identifiquen" in encargados
+    assert "Nunca recibe tu email, tu identificador de usuario" in encargados
+    assert "consultas a la base de datos sin sus valores" in encargados
+    assert "solo nosotros podemos relacionar con tu cuenta" in encargados
 
 
 def test_controller_comes_from_settings(

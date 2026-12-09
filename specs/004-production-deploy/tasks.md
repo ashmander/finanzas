@@ -234,6 +234,9 @@ separado.
 - [X] T069 [P] Crear docs/adr/0006-infra-como-codigo-y-servicio-unico.md (Terraform en el mismo repo, servicio único API+SPA, migraciones en job, Phoenix Cloud; alternativas descartadas: repo aparte, LB, Firebase Hosting) y enlazarlo en docs/adr/README.md
 - [X] T070 [P] Actualizar docs/adr/0004-cloud-gcp.md (estado: desplegado; región `us-east1`/`aws-us-east-1`; Phoenix Cloud) y marcar en docs/adr/0005-proteccion-datos.md los ítems cumplidos (autorización, política, derechos por procedimiento, transmisión con DPA, HTTPS)
 - [X] T071 [P] Actualizar CHANGELOG.md (versión nueva: producción, registro por invitación, autorización y política, cambio incompatible en `POST /auth/register` bajo la excepción de la constitución 1.1.0 (IV)) y README.md (sección Producción con enlace a infra/README.md; "Depurar un reporte" con la variante de Cloud Logging)
+- [ ] T072 Correr la suite completa (backend con cobertura ≥ 80 % y dominio ≥ 90 %, mypy, ruff, pip-audit; frontend lint, typecheck, test, build, audit; e2e) y `terraform fmt -check`/`validate` (quickstart L1, L5); abrir el PR con el checklist de cumplimiento de la constitución 1.1.0 en la descripción (incluye la excepción de IV y las justificaciones de Complexity Tracking)
+- [ ] T073 [manual] Invitar a los 2 usuarios (agregar emails al secreto) y ejecutar quickstart V8 completo con los 3 usuarios; anotar SC-001 y SC-002 en quickstart.md › Resultados
+
 ### Arize sin DPA: minimización y autorización (2026-12-08)
 
 Arize AX Free no ofrece DPA autoservicio y el dueño decide no pedirlo. Base legal de la
@@ -244,9 +247,6 @@ Arize solo llegan datos técnicos sin identificador de usuario. Debe estar despl
 - [X] T075 [US4] Política 1.1: la sección de encargados distingue Google Cloud, Neon y OpenAI (acuerdo de tratamiento de datos) de Arize AX (sin acuerdo; transmisión con autorización del titular; solo datos técnicos sin identificar al usuario); subir `CURRENT_POLICY_VERSION` y fecha en backend/src/finanzas/application/data_policy.py, test en backend/tests/integration/api/test_data_policy_api.py
 - [X] T076 [P] Documentar: specs/003-traceability-voice-quality/data-model.md (`user.id` retirado de spans por 004; filtro por usuario solo en logs, luego `ref` en trazas), research.md › R17 de 004, docs/adr/0005-proteccion-datos.md (Arize sin DPA, minimización y autorización), infra/README.md › DPA de proveedores (fechas: Google Cloud y Neon por referencia 2026-12-08, OpenAI firmado 2026-12-08, Arize no aplica) y Diagnóstico
 - [ ] T077 Suite backend y frontend en verde; PR a `main`; redeploy antes de T073
-
-- [ ] T072 Correr la suite completa (backend con cobertura ≥ 80 % y dominio ≥ 90 %, mypy, ruff, pip-audit; frontend lint, typecheck, test, build, audit; e2e) y `terraform fmt -check`/`validate` (quickstart L1, L5); abrir el PR con el checklist de cumplimiento de la constitución 1.1.0 en la descripción (incluye la excepción de IV y las justificaciones de Complexity Tracking)
-- [ ] T073 [manual] Invitar a los 2 usuarios (agregar emails al secreto) y ejecutar quickstart V8 completo con los 3 usuarios; anotar SC-001 y SC-002 en quickstart.md › Resultados
 
 ---
 

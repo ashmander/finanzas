@@ -55,8 +55,8 @@ PROCESSORS = (
     Processor("OpenAI", "Transcripción e interpretación de las notas de voz", "Estados Unidos"),
     Processor(
         "Arize AX",
-        "Trazas técnicas para diagnosticar errores, sin datos financieros ni datos que te "
-        "identifiquen",
+        "Trazas técnicas para diagnosticar errores, sin datos financieros, sin tu email y sin "
+        "tu identificador de usuario",
         "Estados Unidos",
     ),
 )
@@ -129,10 +129,15 @@ def _sections(controller: Controller) -> tuple[Section, ...]:
                 "servicio:",
                 *(f"{p.name} ({p.country}): {p.purpose}." for p in PROCESSORS),
                 "Google Cloud, Neon y OpenAI lo hacen bajo sus acuerdos de tratamiento de datos.",
-                "Arize AX no tiene un acuerdo de tratamiento de datos con nosotros: solo recibe "
-                "datos técnicos de funcionamiento (tiempos, rutas y códigos de error), sin datos "
-                "que te identifiquen ni datos financieros. Al aceptar esta política nos das tu "
-                "autorización expresa para ese envío a Estados Unidos.",
+                "Arize AX no tiene un acuerdo de tratamiento de datos con nosotros. Solo recibe "
+                "datos técnicos de funcionamiento: tiempos, rutas, resultados y códigos de error, "
+                "consultas a la base de datos sin sus valores, el tipo de navegador y métricas de "
+                "las notas de voz (duración, tamaño, número de palabras, modelo usado y qué "
+                "campos corregiste, sin su contenido). Nunca recibe tu email, tu identificador de "
+                "usuario, montos, descripciones, nombres de cuentas ni el texto de tus notas.",
+                "Cada operación lleva un código de referencia aleatorio que solo nosotros podemos "
+                "relacionar con tu cuenta, para atender tus reportes de errores. Al aceptar esta "
+                "política nos das tu autorización expresa para ese envío a Estados Unidos.",
             ),
         ),
         Section(
