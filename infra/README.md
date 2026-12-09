@@ -149,9 +149,11 @@ curl -sI "$U/" | grep -iE 'strict-transport|content-security'       # HSTS y CSP
 curl -sI "http://${U#https://}/" | grep -i '^location'              # → https://
 ```
 
-**Cookie de sesión** (después de registrarte): en Chrome de escritorio, DevTools › Application ›
-Cookies › la URL › `session` debe tener ✓ Secure, ✓ HttpOnly y SameSite `Lax`. Desde la
-terminal, sin mostrar el valor de la cookie (zsh y bash):
+**Cookie de sesión** (después de registrarte): la cookie `session` tiene `Path=/api`, así que
+DevTools › Application › Cookies no la lista para la página (`/`). En Chrome de escritorio:
+DevTools › Network, cerrar sesión y entrar de nuevo › petición `login` › Cookies › Response
+cookies: `session` con ✓ Secure, ✓ HttpOnly, SameSite `Lax` y Path `/api`. Desde la terminal,
+sin mostrar el valor de la cookie (zsh y bash):
 
 ```bash
 printf 'Email: '; read E; printf 'Contraseña: '; read -rs P; echo
