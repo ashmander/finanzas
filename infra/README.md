@@ -140,6 +140,39 @@ gcloud run services update-traffic finanzas --region=us-east1 --to-revisions=<re
 Las migraciones son compatibles con la versión anterior (solo agregan); un rollback de código
 no requiere revertir la base.
 
+### Verificar tras desplegar (quickstart V4, SC-002)
+
+```bash
+U=https://finanzas-<PROJECT_NUMBER>.us-east1.run.app
+curl -s -o /dev/null -w '%{http_code}\n' "$U/api/v1/health"          # 200
+curl -sI "$U/" | grep -iE 'strict-transport|content-security'       # HSTS y CSP
+curl -sI "http://${U#https://}/" | grep -i '^location'              # → https://
+```
+
+**Cookie de sesión** (después de registrarte): en Chrome de escritorio, DevTools › Application ›
+Cookies › la URL › `session` debe tener ✓ Secure, ✓ HttpOnly y SameSite `Lax`. Desde la
+terminal, sin mostrar el valor de la cookie (zsh y bash):
+
+```bash
+printf 'Email: '; read E; printf 'Contraseña: '; read -rs P; echo
+printf '{"email":"%s","password":"%s"}' "$E" "$P" \
+  | curl -si -X POST "$U/api/v1/auth/login" -H 'content-type: application/json' --data-binary @- \
+  | grep -i '^set-cookie' | sed 's/=[^;]*;/=…;/'
+unset P
+```
+
+**Tiempos** (SC-002: en caliente < 2 s, en frío < 10 s y sin error). Frío = tras ≥ 30 min sin uso
+(Cloud Run escala a cero y Neon se suspende a los 5 min). La medida que cuenta es la del
+celular: cronómetro desde que tocas la app hasta que se ven los saldos; luego recargar para la
+medida en caliente. Como referencia del servidor, un login fallido toca la base sin credenciales
+reales (responde 401; no repetirlo más de 3 veces seguidas por el límite de intentos):
+
+```bash
+curl -s -o /dev/null -w 'index %{time_total}s\n' "$U/"
+curl -s -o /dev/null -w 'base %{http_code} %{time_total}s\n' -X POST "$U/api/v1/auth/login" \
+  -H 'content-type: application/json' -d '{"email":"probe@example.com","password":"probe-password-x"}'
+```
+
 ## Carga inicial
 
 Elegir una opción antes de invitar a nadie (FR-007):
