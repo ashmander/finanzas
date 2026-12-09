@@ -34,8 +34,9 @@ transcripciones."
 ### User Story 1 - Encontrar y diagnosticar una operación reportada por un usuario (Priority: P1)
 
 Un usuario escribe: "guardé una transferencia como a las 3 pm y salió error". El operador abre la
-herramienta de trazas o los logs y, filtrando por ese usuario (identificador seudónimo), la franja
-horaria y el tipo de operación, o directamente por el **código de referencia** que el usuario vio
+herramienta de trazas o los logs y, filtrando por ese usuario (identificador seudónimo; desde la
+004 solo en los logs), la franja horaria y el tipo de operación, o directamente por el **código
+de referencia** que el usuario vio
 en el mensaje de error, encuentra esa operación y ve: qué operación era, cuándo ocurrió, cuánto
 tardó, en qué paso falló, el código de error de dominio (p. ej. "cuenta archivada", "moneda
 distinta") o, si fue un fallo inesperado, el tipo de excepción y dónde ocurrió. Nada de eso
@@ -256,7 +257,8 @@ anterior; las trazas muestran el nuevo modelo.
   aviso de que la operación no llegó al servidor; no se envían al servidor ni se registran.
 - **FR-007**: El operador MUST poder encontrar operaciones filtrando por código de referencia, por
   usuario seudónimo, por franja horaria y por tipo de operación, tanto en la herramienta de
-  trazas como en los logs.
+  trazas como en los logs. *Enmienda 004 (T074)*: el filtro por usuario seudónimo queda solo en
+  los logs; las trazas ya no llevan `user.id` y se abren por el código de referencia.
 - **FR-008**: Si la herramienta de trazas no está disponible, la app MUST seguir funcionando y
   los logs MUST contener suficiente información (FR-003, FR-004) para diagnosticar.
 - **FR-009**: Las reglas de privacidad existentes (constitución V, ADR 0005, FR-011 de la 002)

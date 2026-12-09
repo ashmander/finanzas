@@ -237,6 +237,14 @@ tasks) los confirma antes del primer `apply`.
 
 ## R17. Trazas: Arize AX (Phoenix Cloud cerró)
 
+- **Actualización 2026-12-08 (T074–T076)**: Arize AX Free no ofrece DPA autoservicio y no se
+  pide. Para minimizar, los spans dejan de llevar `user.id`: a Arize solo llegan datos técnicos
+  (`ref`, operación, ruta, resultado, códigos, métricas de voz). Buscar por usuario se hace en
+  Cloud Logging (`jsonPayload.user_id`) y de ahí a la traza por `request.ref` (cambia FR-007 de
+  la 003: el filtro por usuario queda solo en logs). Base de la transmisión: autorización
+  expresa en la política 1.1 (Decreto 1377, art. 24–25), que declara que Arize no tiene
+  acuerdo de tratamiento.
+
 - **Actualización 2026-12-07**: `app.phoenix.arize.com` muestra "Phoenix Cloud is now closed" y
   redirige a Arize AX. Se usa **Arize AX Free** (cuenta creada): OTLP/HTTP a
   `https://otlp.arize.com/v1/traces`, headers `arize-space-id` y `arize-api-key` (en

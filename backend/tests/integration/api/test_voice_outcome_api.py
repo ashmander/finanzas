@@ -66,7 +66,7 @@ def test_confirmed_outcome_emits_a_linked_span_and_keeps_the_quota(
     assert attrs["corrected.category"] is True
     assert attrs["corrected.amount"] is True
     assert attrs["corrected.account"] is False
-    assert attrs["user.id"]
+    assert "user.id" not in attrs  # spec 004 T074
     (link,) = outcome.links
     assert (link.context.trace_id, link.context.span_id) == (
         draft.context.trace_id,

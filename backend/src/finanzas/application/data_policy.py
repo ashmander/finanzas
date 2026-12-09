@@ -12,8 +12,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-CURRENT_POLICY_VERSION = "1.0"
-EFFECTIVE_DATE = date(2026, 12, 7)
+CURRENT_POLICY_VERSION = "1.1"
+EFFECTIVE_DATE = date(2026, 12, 8)
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,7 +55,8 @@ PROCESSORS = (
     Processor("OpenAI", "Transcripción e interpretación de las notas de voz", "Estados Unidos"),
     Processor(
         "Arize AX",
-        "Trazas técnicas para diagnosticar errores, sin datos financieros",
+        "Trazas técnicas para diagnosticar errores, sin datos financieros, sin tu email y sin "
+        "tu identificador de usuario",
         "Estados Unidos",
     ),
 )
@@ -124,9 +125,19 @@ def _sections(controller: Controller) -> tuple[Section, ...]:
             "encargados",
             "Quién procesa tus datos por nosotros",
             (
-                "Estos proveedores procesan datos por cuenta nuestra, bajo sus acuerdos de "
-                "tratamiento de datos, y solo para prestar el servicio:",
+                "Estos proveedores procesan datos por cuenta nuestra y solo para prestar el "
+                "servicio:",
                 *(f"{p.name} ({p.country}): {p.purpose}." for p in PROCESSORS),
+                "Google Cloud, Neon y OpenAI lo hacen bajo sus acuerdos de tratamiento de datos.",
+                "Arize AX no tiene un acuerdo de tratamiento de datos con nosotros. Solo recibe "
+                "datos técnicos de funcionamiento: tiempos, rutas, resultados y códigos de error, "
+                "consultas a la base de datos sin sus valores, el tipo de navegador y métricas de "
+                "las notas de voz (duración, tamaño, número de palabras, modelo usado y qué "
+                "campos corregiste, sin su contenido). Nunca recibe tu email, tu identificador de "
+                "usuario, montos, descripciones, nombres de cuentas ni el texto de tus notas.",
+                "Cada operación lleva un código de referencia aleatorio que solo nosotros podemos "
+                "relacionar con tu cuenta, para atender tus reportes de errores. Al aceptar esta "
+                "política nos das tu autorización expresa para ese envío a Estados Unidos.",
             ),
         ),
         Section(

@@ -100,7 +100,7 @@ def test_success_logs_one_line_and_one_root_span_with_db_children(
     attrs = dict(root.attributes or {})
     assert root.name == "GET /api/v1/accounts"
     assert attrs["openinference.span.kind"] == "CHAIN"
-    assert attrs["user.id"] == line["user_id"]
+    assert "user.id" not in attrs  # spec 004 T074: only the log line identifies the user
     assert attrs["operation"] == "list_accounts"
     assert attrs["http.route"] == "/api/v1/accounts"
     assert attrs["http.request.method"] == "GET"

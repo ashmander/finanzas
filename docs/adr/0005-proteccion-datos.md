@@ -31,9 +31,16 @@ usuario sea el dueño; todo lo demás aplica desde el primer despliegue.
       datos y eliminar cuenta; consultas en ≤ 10 días hábiles, reclamos en ≤ 15. *Hecho en 004*
       con procedimientos del operador (`python -m finanzas.ops.users`, infra/README.md); desde
       la app queda para una feature futura.
-- [ ] **Transmisión internacional** (GCP, Neon, OpenAI, Phoenix procesan por cuenta de la app):
-      aceptar los DPA de cada proveedor como contrato de transmisión y listarlos en la política.
+- [ ] **Transmisión internacional** (GCP, Neon, OpenAI y Arize AX procesan por cuenta de la app):
+      listarlos en la política y tener una base para cada transmisión: el DPA del proveedor como
+      contrato de transmisión (GCP, Neon, OpenAI) o, sin DPA, la autorización expresa del
+      titular (Arize AX).
       *004*: listados en la política; aceptar los DPA es tarea manual (infra/README.md › DPA).
+      Google Cloud y Neon: DPA por referencia en sus términos; OpenAI: firmado (2026-12-08).
+      **Arize AX sin DPA** (el plan Free no lo ofrece y se decide no pedirlo): a Arize solo van
+      datos técnicos sin identificador de usuario (`user.id` retirado de los spans); el código
+      de referencia por operación es seudónimo (cruza con los logs). La transmisión se basa en
+      la autorización expresa del titular, declarada en la política 1.1 con la lista de datos.
 - [ ] **Transferencias** solo a países adecuados según la SIC (EE.UU. lo es; verificar la lista
       vigente). No usar proveedores que procesen en países no adecuados (p. ej. DeepSeek API
       oficial, China) sin autorización expresa.
