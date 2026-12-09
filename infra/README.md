@@ -243,6 +243,9 @@ ni transcripciones.
     --format='table(timestamp, jsonPayload.operation, jsonPayload.outcome, jsonPayload.error_code, jsonPayload.ref)'
   ```
 
+  Las trazas no llevan el usuario (spec 004 T074): con el `ref` de esa tabla se abre la traza en
+  Arize AX.
+
 - **Reporte de deriva de voz** (`backend/evals/voice/drift_report.py`): usa el cliente de
   Phoenix y no lee Arize AX; en producción la deriva se revisa en la UI de AX hasta la spec de
   observabilidad independiente del proveedor (docs/roadmap.md).
@@ -266,10 +269,12 @@ Antes de invitar a terceros (ADR 0005, transmisión internacional), aceptar y gu
 
 | Proveedor | Dónde | Aceptado |
 |---|---|---|
-| Google Cloud | Console › IAM › *Legal and compliance* › Cloud Data Processing Addendum | ☐ |
-| Neon | Términos del servicio y DPA (sitio de Neon › Legal) | ☐ |
-| OpenAI | Platform › Settings › *Data controls* / DPA | ☐ |
-| Arize AX | Términos y DPA de Arize | ☐ |
+| Google Cloud | Cloud Data Processing Addendum, incluido en los términos de Google Cloud | Por referencia, verificado 2026-12-08 |
+| Neon | Databricks DPA, incluido por los Neon Platform Terms | Por referencia, verificado 2026-12-08 |
+| OpenAI | Formulario de DPA (Docusign) | Firmado 2026-12-08 |
+| Arize AX | Sin DPA (Free); solo datos técnicos sin `user.id`; autorización en la política 1.1 | No aplica |
+
+Guardar la evidencia (PDF del DPA o copia firmada, con fecha) fuera del repo.
 
 Verificar también que EE.UU. sigue en la lista de países adecuados de la SIC (Circular Única,
 Título V, Capítulo Tercero, numeral 3.2; incluido desde la Circular Externa 005 de 2017).

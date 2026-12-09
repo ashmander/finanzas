@@ -15,7 +15,8 @@ aquí se descarta (lista blanca, FR-009, SC-004).
 - **Prohibido** en cualquier campo: montos, saldos, descripciones, nombres de cuenta o
   categoría, email, contraseñas, tokens, cookies, transcripciones, prompts, URL con query,
   User-Agent completo y mensajes de excepciones que no son de dominio.
-- Identificadores permitidos: `user.id` (UUID interno, seudónimo), ids de recursos **solo**
+- Identificadores permitidos: `user_id` en logs (UUID interno, seudónimo; en spans solo hasta
+  la 004, que lo retiró: specs/004-production-deploy/tasks.md T074), ids de recursos **solo**
   dentro de la plantilla de ruta (no se registran los valores), `ref` y `note_id`.
 - Retención: 90 días (R9).
 
@@ -59,7 +60,7 @@ Nombre: `"{METHOD} {route}"` · Kind: `SERVER` · Estado: `ERROR` si `outcome !=
 |---|---|
 | `openinference.span.kind` | `CHAIN` |
 | `request.ref` | `ref` |
-| `user.id` | `user_id` |
+| ~~`user.id`~~ | `user_id` (retirado de los spans en la 004 T074; el log lo conserva) |
 | `operation` | `operation` |
 | `http.request.method` | `method` |
 | `http.route` | `route` |
@@ -142,7 +143,7 @@ voluminoso).
 | Atributo | Tipo | Nota |
 |---|---|---|
 | `voice.note_id` | string | une con `voice.draft` |
-| `user.id` | UUID | |
+| ~~`user.id`~~ | UUID | retirado en la 004 T074 |
 | `voice.decision` | enum | `confirmed` · `discarded` |
 | `corrected.count` | int | 0..7 |
 | `corrected.kind` … `corrected.category` | bool | uno por campo de `CorrectableField` |

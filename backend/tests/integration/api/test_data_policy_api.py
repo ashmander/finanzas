@@ -53,6 +53,21 @@ def test_policy_states_rights_deadlines_and_that_voice_is_not_stored(client: Tes
     assert "15 días" in sections["retencion"]  # traces (Arize AX free plan)
 
 
+def test_policy_is_truthful_about_which_processors_have_an_agreement(client: TestClient) -> None:
+    """Spec 004 T075: Arize AX has no data processing agreement; its transmission rests on the
+    holder's authorization and it only receives technical data that does not identify the user."""
+    policy = client.get(f"{API}/legal/data-policy").json()
+    sections = {s["id"]: " ".join(s["paragraphs"]) for s in policy["sections"]}
+    encargados = sections["encargados"]
+
+    assert policy["version"] == "1.1"
+    assert "Google Cloud, Neon y OpenAI" in encargados
+    assert "acuerdos de tratamiento de datos" in encargados
+    assert "Arize AX no tiene un acuerdo de tratamiento de datos" in encargados
+    assert "autorización" in encargados
+    assert "sin datos que te identifiquen" in encargados
+
+
 def test_controller_comes_from_settings(
     client: TestClient, app: object, settings: Settings
 ) -> None:

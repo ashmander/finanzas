@@ -17,7 +17,6 @@ CATALOG = {
     # Root span (data-model.md › 3)
     "openinference.span.kind",
     "request.ref",
-    "user.id",
     "operation",
     "http.request.method",
     "http.route",
@@ -83,6 +82,7 @@ NEVER = {
     "description",
     "account_name",
     "email",
+    "user.id",  # spec 004 T074: Arize gets no user identifier (logs keep user_id)
     "http.url",
     "user_agent.original",
 }

@@ -223,7 +223,6 @@ def record_voice_outcome(
         "voice.outcome",
         {
             "voice.note_id": plain_id,
-            "user.id": str(user.id),
             "voice.decision": body.outcome,
             "corrected.count": len(corrected),
             **{f"corrected.{name}": name in corrected for name in CORRECTABLE_FIELDS},

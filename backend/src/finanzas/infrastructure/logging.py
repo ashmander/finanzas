@@ -271,9 +271,9 @@ def _record(
 
     if template:
         root.rename(f"{request.method} {template}")
+    # No user identifier on spans (spec 004 T074): the log line has user_id, the span has ref.
     root.set(
         {
-            "user.id": fields.get("user_id"),
             "operation": operation,
             "http.route": template,
             "http.response.status_code": status,

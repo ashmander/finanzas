@@ -34,6 +34,10 @@ usuario sea el dueño; todo lo demás aplica desde el primer despliegue.
 - [ ] **Transmisión internacional** (GCP, Neon, OpenAI, Phoenix procesan por cuenta de la app):
       aceptar los DPA de cada proveedor como contrato de transmisión y listarlos en la política.
       *004*: listados en la política; aceptar los DPA es tarea manual (infra/README.md › DPA).
+      Google Cloud y Neon: DPA por referencia en sus términos; OpenAI: firmado (2026-12-08).
+      **Arize AX sin DPA** (el plan Free no lo ofrece y se decide no pedirlo): a Arize solo van
+      datos técnicos sin identificador de usuario (`user.id` retirado de los spans) y la
+      transmisión se basa en la autorización expresa del titular, declarada en la política 1.1.
 - [ ] **Transferencias** solo a países adecuados según la SIC (EE.UU. lo es; verificar la lista
       vigente). No usar proveedores que procesen en países no adecuados (p. ej. DeepSeek API
       oficial, China) sin autorización expresa.

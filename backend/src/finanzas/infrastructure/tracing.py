@@ -33,7 +33,6 @@ ROOT_ATTRIBUTES = frozenset(
     {
         "openinference.span.kind",
         "request.ref",
-        "user.id",
         "operation",
         "http.request.method",
         "http.route",
