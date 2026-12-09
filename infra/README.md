@@ -60,7 +60,14 @@ El primer `apply` deja el servicio con una imagen de ejemplo; la app real llega 
 ## Secretos
 
 Valores en Secret Manager, nunca en el repo, en `terraform.tfvars` ni en el historial del
-shell: `read -rs` los pide sin mostrarlos ni guardarlos.
+shell: `read -rs` los pide sin mostrarlos ni guardarlos. Los comandos sirven en zsh (macOS) y
+bash: el mensaje va con `printf`, porque en zsh `read -p` lee de un coproceso y falla.
+
+**Comillas**: escribir las comillas de la lista de invitados en la terminal, no pegarlas desde
+Notas, un chat o un documento: macOS las convierte en tipográficas (`“ ”`), el JSON no es
+válido y la migración falla con `error parsing value for field "invited_emails"`. Comprobar con
+`gcloud secrets versions access latest --secret=finanzas-invited-emails | head -c 2` (debe
+mostrar `["`).
 
 | Secreto | Valor |
 |---|---|
@@ -71,7 +78,7 @@ shell: `read -rs` los pide sin mostrarlos ni guardarlos.
 | `finanzas-otel-headers` | `arize-space-id=<SPACE_ID>,arize-api-key=<API_KEY>`; sin trazas: `x-unused=1` (Cloud Run exige una versión) |
 
 ```bash
-add_secret() { read -rs -p "$1: " v; echo; printf '%s' "$v" | gcloud secrets versions add "$1" --data-file=-; unset v; }
+add_secret() { printf '%s: ' "$1"; read -rs v; echo; printf '%s' "$v" | gcloud secrets versions add "$1" --data-file=-; unset v; }
 add_secret finanzas-database-url
 add_secret finanzas-openai-api-key
 openssl rand -hex 32 | tr -d '\n' | gcloud secrets versions add finanzas-voice-note-secret --data-file=-
@@ -148,7 +155,7 @@ Elegir una opción antes de invitar a nadie (FR-007):
   docker compose exec -T db pg_dump -U finanzas --format=custom finanzas > backups/local.dump
   # 2. Restaurar en Neon con la imagen de producción (trae pg_restore 17)
   docker build -t finanzas:prod .
-  read -rs -p "URL de Neon: " NEON_URL; echo
+  printf 'URL de Neon: '; read -rs NEON_URL; echo
   docker run --rm -v "$PWD/backups:/b" -e FINANZAS_DATABASE_URL="$NEON_URL" finanzas:prod \
     python -m finanzas.ops.backup restore /b/local.dump
   # 3. Autorización del dueño (no pasó por el registro)
@@ -169,7 +176,7 @@ Comandos (`python -m finanzas.ops.users`), con la imagen de producción y la URL
 
 ```bash
 docker build -t finanzas:prod .
-read -rs -p "URL de Neon: " NEON_URL; echo
+printf 'URL de Neon: '; read -rs NEON_URL; echo
 ops() { docker run --rm -i -v "$PWD/backups:/b" -e FINANZAS_DATABASE_URL="$NEON_URL" finanzas:prod python -m finanzas.ops.users "$@"; }
 ```
 
@@ -203,7 +210,7 @@ movimientos; los demás usuarios no cambian. Las copias de seguridad la conserva
    ```bash
    gcloud storage ls "gs://finanzas-backups-$PROJECT_ID/" | tail -1
    gcloud storage cp "gs://finanzas-backups-$PROJECT_ID/<archivo>.dump" backups/
-   read -rs -p "URL de la branch: " TEST_URL; echo
+   printf 'URL de la branch: '; read -rs TEST_URL; echo
    docker run --rm -v "$PWD/backups:/b" -e FINANZAS_DATABASE_URL="$TEST_URL" finanzas:prod \
      python -m finanzas.ops.backup restore /b/<archivo>.dump
    ```

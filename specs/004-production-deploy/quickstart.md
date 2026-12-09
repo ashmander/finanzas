@@ -45,4 +45,21 @@ implementación); aquí van los escenarios y lo esperado.
 
 ## Resultados
 
-_(Se completa en T024, T053 y T073: fecha, escenario, resultado y tiempos medidos.)_
+_(Se completa en T023, T024, T053 y T073: fecha, escenario, resultado y tiempos medidos.)_
+
+### 2026-12-08 · T023 (V1, V2)
+
+- **V1**: bootstrap (proyecto `finanzas-517201`, bucket de estado versionado), `terraform apply`
+  con `-target` (APIs y 5 contenedores de secretos: 15 recursos), carga de secretos y
+  `terraform apply` completo (26 recursos: servicio, jobs, bucket de copias, scheduler,
+  presupuesto, alertas, IAM). OK.
+- **V2, migración fallida**: el primer `infra/deploy.sh` falló en el job `finanzas-migrate`
+  (exit 1): el secreto de invitados tenía comillas tipográficas y la configuración no arrancó.
+  El script se detuvo antes del deploy y la revisión `finanzas-00001` (imagen de ejemplo) siguió
+  atendiendo. Se acepta como evidencia del corte por migración fallida (mismo camino: el job
+  termina con error → no hay deploy), en lugar de la rama descartable. Corrección: secreto con
+  comillas rectas; aviso en infra/README.md › Secretos.
+- **V2, deploy**: segundo `infra/deploy.sh` de `029c9df`: build → migración OK → revisión
+  `finanzas-00002` al 100 %. Comprobado: `/api/v1/health` 200; `/privacidad` 200 en recarga
+  directa; política 1.1 con responsable; `http://` → 302 a `https://`; HSTS y CSP de R14.
+  URL: `https://finanzas-575032816939.us-east1.run.app`.
