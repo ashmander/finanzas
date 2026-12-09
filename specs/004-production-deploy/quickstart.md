@@ -63,3 +63,13 @@ _(Se completa en T023, T024, T053 y T073: fecha, escenario, resultado y tiempos 
   `finanzas-00002` al 100 %. Comprobado: `/api/v1/health` 200; `/privacidad` 200 en recarga
   directa; política 1.1 con responsable; `http://` → 302 a `https://`; HSTS y CSP de R14.
   URL: `https://finanzas-575032816939.us-east1.run.app`.
+
+### 2026-12-08 · T024 (parcial: V3, V4 sin cookie)
+
+- **V3**: opción A, base vacía. La migración del deploy creó el esquema y las categorías del
+  sistema; sin datos locales importados.
+- **V4**: `http://` → 302 a `https://`; SPA y `/api` en el mismo origen; HSTS y CSP presentes.
+  Pendiente: atributos de la cookie `session` tras el primer registro del dueño.
+- **Referencia del servidor** (curl desde el equipo del dueño, sin navegador): `index` 0,17–0,24 s; login
+  fallido que toca la base 2,04 s con Neon suspendido y 0,86–0,89 s después (incluye Argon2).
+  Pendiente: tiempos en el celular (frío tras ≥ 30 min y caliente) y V8 solo con el dueño.
